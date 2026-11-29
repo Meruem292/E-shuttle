@@ -8,8 +8,21 @@ import {
   Volume2,
   VolumeX,
   Phone,
+  Users,
+  Navigation,
 } from 'lucide-react';
 import { PickupNotificationType, playPickupChime } from '../../services/notificationService';
+
+export interface PickupRequestItemSummary {
+  id?: string;
+  customerName: string;
+  passengerCount: number;
+  pickupAddress: string;
+  destinationAddress: string;
+  distanceKm?: number;
+  canAccept?: boolean;
+  onAccept?: () => void;
+}
 
 export interface PickupNotificationData {
   id: string;
@@ -22,6 +35,10 @@ export interface PickupNotificationData {
   vehiclePlate?: string;
   actionLabel?: string;
   onAction?: () => void;
+  centeredModal?: boolean;
+  requestCount?: number;
+  totalPassengers?: number;
+  requestItems?: PickupRequestItemSummary[];
 }
 
 interface PickupNotificationBannerProps {
@@ -41,16 +58,21 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
     }
   });
 
+  const isCenteredDriverAlert =
+    Boolean(notification) &&
+    (notification?.centeredModal || notification?.type === 'new_request');
+
   useEffect(() => {
     if (!notification) return;
 
-    // Auto dismiss after 8 seconds
+    // Auto dismiss after 18s for centered driver alerts so driver has ample time to view & tap, or 8s for top banners
+    const timeoutMs = isCenteredDriverAlert ? 18000 : 8000;
     const timer = setTimeout(() => {
       onDismiss();
-    }, 8000);
+    }, timeoutMs);
 
     return () => clearTimeout(timer);
-  }, [notification, onDismiss]);
+  }, [notification, onDismiss, isCenteredDriverAlert]);
 
   if (!notification) return null;
 
@@ -65,6 +87,175 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
       playPickupChime(notification.type);
     }
   };
+
+  // Large Centered Modal for Driver Incoming Pickup Requests
+  if (isCenteredDriverAlert) {
+    const reqCount = notification.requestCount ?? (notification.requestItems?.length || 1);
+    const paxCount =
+      notification.totalPassengers ??
+      (notification.requestItems?.reduce((sum, item) => sum + (item.passengerCount || 1), 0) || 1);
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Incoming pickup request alert"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs animate-in fade-in duration-200 pointer-events-auto"
+      >
+        <div className="w-full max-w-md bg-white border-4 border-amber-500 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+          {/* High-Visibility Alert Header */}
+          <div className="bg-amber-500 px-5 py-4 flex items-center justify-between gap-3 text-slate-950">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-12 h-12 rounded-2xl bg-slate-950 text-amber-400 flex items-center justify-center shrink-0 shadow-lg animate-bounce">
+                <Bell className="w-6 h-6" />
+              </div>
+              <div className="min-w-0">
+                <span className="inline-block text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-md bg-slate-950 text-amber-400">
+                  Incoming Dispatch Alert
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-slate-950 leading-tight mt-0.5 truncate">
+                  {notification.title}
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleSound}
+                title={isSoundMuted ? 'Unmute pickup chime' : 'Mute pickup chime'}
+                className="w-9 h-9 rounded-xl bg-slate-950/15 hover:bg-slate-950/25 flex items-center justify-center text-slate-950 transition-colors"
+              >
+                {isSoundMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={onDismiss}
+                title="Close alert"
+                className="w-9 h-9 rounded-xl bg-slate-950/15 hover:bg-slate-950/25 flex items-center justify-center text-slate-950 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Center Giant Request & Passenger Counters */}
+          <div className="p-5 space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-center shadow-xs">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-800">
+                  Waiting Requests
+                </p>
+                <p className="text-4xl sm:text-5xl font-black text-slate-950 leading-none mt-1">
+                  {reqCount}
+                </p>
+                <p className="text-xs font-extrabold text-amber-900 mt-1">
+                  {reqCount === 1 ? 'Pickup Booking' : 'Pickup Bookings'}
+                </p>
+              </div>
+
+              <div className="bg-blue-50 border-2 border-blue-300 rounded-2xl p-3.5 text-center shadow-xs">
+                <p className="text-[10px] font-black uppercase tracking-widest text-[#0D47A1]">
+                  Total Passengers
+                </p>
+                <div className="flex items-center justify-center gap-1.5 mt-1">
+                  <Users className="w-6 h-6 text-[#0D47A1]" />
+                  <p className="text-4xl sm:text-5xl font-black text-[#0D47A1] leading-none">
+                    {paxCount}
+                  </p>
+                </div>
+                <p className="text-xs font-extrabold text-blue-900 mt-1">
+                  {paxCount === 1 ? 'Passenger Waiting' : 'Passengers Waiting'}
+                </p>
+              </div>
+            </div>
+
+            {/* Summary Message */}
+            <p className="text-xs sm:text-sm font-bold text-slate-700 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-center leading-snug">
+              {notification.message}
+            </p>
+
+            {/* Detailed Request List */}
+            {notification.requestItems && notification.requestItems.length > 0 && (
+              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                {notification.requestItems.slice(0, 4).map((item, idx) => (
+                  <div
+                    key={item.id || idx}
+                    className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                          {item.customerName}
+                        </span>
+                        <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-md bg-blue-100 text-[#0D47A1] border border-blue-200">
+                          👥 {item.passengerCount} {item.passengerCount > 1 ? 'Pax' : 'Person'}
+                        </span>
+                        {item.distanceKm !== undefined && (
+                          <span className="text-[10px] font-bold text-slate-500">
+                            • {item.distanceKm} km
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 space-y-0.5 text-[11px] text-slate-600 font-semibold">
+                        <p className="truncate flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+                          <span className="font-bold text-slate-800">Pickup:</span>{' '}
+                          {item.pickupAddress.split('(')[0].trim()}
+                        </p>
+                        <p className="truncate flex items-center gap-1">
+                          <Navigation className="w-3 h-3 text-blue-600 shrink-0" />
+                          <span className="font-bold text-slate-800">Drop-off:</span>{' '}
+                          {item.destinationAddress.split('(')[0].trim()}
+                        </p>
+                      </div>
+                    </div>
+
+                    {item.onAccept && (
+                      <button
+                        type="button"
+                        disabled={item.canAccept === false}
+                        onClick={() => {
+                          item.onAccept?.();
+                          onDismiss();
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-[#0D47A1] hover:bg-[#1565C0] disabled:bg-slate-300 disabled:text-slate-500 text-white font-black text-xs uppercase tracking-wider shadow-sm transition-all shrink-0 cursor-pointer"
+                      >
+                        {item.canAccept === false ? 'Full' : 'Accept'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Large Bottom Action Buttons */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+              {notification.actionLabel && notification.onAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    notification.onAction?.();
+                    onDismiss();
+                  }}
+                  className="flex-1 py-3.5 px-5 bg-[#0D47A1] hover:bg-[#1565C0] active:scale-[0.99] text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg shadow-blue-900/25 transition-all cursor-pointer text-center"
+                >
+                  {notification.actionLabel}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onDismiss}
+                className="py-3.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs uppercase tracking-wider rounded-2xl transition-colors cursor-pointer text-center"
+              >
+                View All ({reqCount})
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const getTheme = () => {
     switch (notification.type) {
@@ -191,3 +382,4 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
     </aside>
   );
 };
+

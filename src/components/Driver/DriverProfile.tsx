@@ -152,9 +152,6 @@ export const DriverProfile: React.FC = () => {
               >
                 {driverProfile?.accountStatus || 'PENDING'}
               </span>
-              <div className="text-xs text-amber-500 font-bold bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-full">
-                <span>{driverProfile?.rating || 5.0} ★</span>
-              </div>
             </div>
           </div>
         </div>

@@ -1,4 +1,16 @@
-// Browser audio and native notification service for E-Shuttle pickup alerts
+// Browser audio, native notification, and Firestore real-time cross-device notification service for E-Shuttle
+import {
+  collection,
+  doc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  getDocs,
+  query,
+  where,
+  onSnapshot,
+} from 'firebase/firestore';
+import { db } from '../firebase/config';
 
 export type PickupNotificationType =
   | 'new_request'        // Driver receives new passenger pickup request
@@ -37,7 +49,7 @@ export function playPickupChime(type: PickupNotificationType) {
     const now = ctx.currentTime;
 
     if (type === 'new_request') {
-      // Attention chime for drivers: 2 crisp pulses (440Hz -> 880Hz)
+      // Attention chime for drivers/admins: 2 crisp pulses (440Hz -> 880Hz)
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -158,7 +170,7 @@ export function sendNativePickupNotification(
   try {
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       new Notification(title, {
-        body: options?.body || 'E-Shuttle Pickup Update',
+        body: options?.body || 'E-Shuttle Update',
         icon: options?.icon || '/pwa-192x192.png',
         tag: options?.tag || 'e-shuttle-pickup',
       });
@@ -170,6 +182,7 @@ export function sendNativePickupNotification(
 
 export interface AppNotificationItem {
   id: string;
+  targetUserId?: string;
   title: string;
   message: string;
   type:
@@ -183,7 +196,9 @@ export interface AppNotificationItem {
     | 'proximity'
     | 'pickup'
     | 'system'
-    | 'support';
+    | 'support'
+    | 'account'
+    | 'warning';
   timestamp: number;
   read: boolean;
   meta?: {
@@ -194,14 +209,34 @@ export interface AppNotificationItem {
     pickupAddress?: string;
     passengerCount?: number;
     count?: number;
+    ticketId?: string;
+    ticketNumber?: string;
+    accountStatus?: string;
+    driverId?: string;
+    userId?: string;
+    rfidCardUid?: string;
+    adminTab?: string;
     [key: string]: any;
   };
 }
 
 const NOTIFICATION_EVENT = 'eshuttle_notifications_updated';
+export const INCOMING_ALERT_EVENT = 'eshuttle_incoming_notification_alert';
 
 function getStorageKey(userId?: string): string {
   return `eshuttle_notifications_${userId || 'guest'}`;
+}
+
+function cleanObjectForFirestore(obj: any): any {
+  if (obj === null || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.filter((v) => v !== undefined).map(cleanObjectForFirestore);
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      out[k] = cleanObjectForFirestore(v);
+    }
+  }
+  return out;
 }
 
 export function getStoredNotifications(userId?: string, role?: string): AppNotificationItem[] {
@@ -221,7 +256,7 @@ export function getStoredNotifications(userId?: string, role?: string): AppNotif
   };
 
   const primaryItems = readKey(getStorageKey(userId));
-  
+
   // If role is admin or userId is admin, also include general 'admin' notifications
   if (role === 'admin' && userId !== 'admin') {
     const adminItems = readKey(getStorageKey('admin'));
@@ -247,11 +282,47 @@ function getDefaultWelcomeNotification(): AppNotificationItem {
   };
 }
 
+function mergeAndSaveLocalNotifications(targetUserId: string, remoteItems: AppNotificationItem[]) {
+  const targetKey = getStorageKey(targetUserId);
+  let localCurrent: AppNotificationItem[] = [];
+  try {
+    const raw = localStorage.getItem(targetKey);
+    if (raw) localCurrent = JSON.parse(raw);
+  } catch {}
+
+  const map = new Map<string, AppNotificationItem>();
+  localCurrent.forEach((item) => {
+    if (item && item.id && item.id !== 'welcome-init') {
+      map.set(item.id, item);
+    }
+  });
+  // Remote items overwrite local items (authoritative read status & new cross-device items)
+  remoteItems.forEach((item) => {
+    if (item && item.id) {
+      const existing = map.get(item.id);
+      map.set(item.id, {
+        ...item,
+        // If marked read locally or remotely, keep it read
+        read: Boolean(item.read || existing?.read),
+      });
+    }
+  });
+
+  const merged = Array.from(map.values())
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, 60);
+
+  try {
+    localStorage.setItem(targetKey, JSON.stringify(merged));
+  } catch {}
+}
+
 export function addAppNotification(
   item: Omit<AppNotificationItem, 'id' | 'timestamp' | 'read'>,
   userId?: string
 ): AppNotificationItem {
-  const targetKey = getStorageKey(userId);
+  const effectiveTargetId = userId || 'guest';
+  const targetKey = getStorageKey(effectiveTargetId);
   let current: AppNotificationItem[] = [];
   try {
     const raw = localStorage.getItem(targetKey);
@@ -260,19 +331,29 @@ export function addAppNotification(
 
   const newNotif: AppNotificationItem = {
     ...item,
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    targetUserId: effectiveTargetId,
     timestamp: Date.now(),
     read: false,
   };
 
-  // Keep latest 50 notifications, prepend new one
-  const updated = [newNotif, ...current.filter((n) => n.id !== 'welcome-init')].slice(0, 50);
-
+  // 1. Save immediately in local cache
+  const updated = [newNotif, ...current.filter((n) => n.id !== 'welcome-init')].slice(0, 60);
   try {
     localStorage.setItem(targetKey, JSON.stringify(updated));
-    window.dispatchEvent(new CustomEvent(NOTIFICATION_EVENT, { detail: { userId, item: newNotif } }));
+    window.dispatchEvent(
+      new CustomEvent(NOTIFICATION_EVENT, { detail: { userId: effectiveTargetId, item: newNotif } })
+    );
   } catch (e) {
-    console.warn('Error persisting notification:', e);
+    console.warn('Error persisting notification locally:', e);
+  }
+
+  // 2. Persist in Firestore `notifications` collection so other devices/roles receive it in real time
+  if (effectiveTargetId && effectiveTargetId !== 'guest') {
+    const notifRef = doc(db, 'notifications', newNotif.id);
+    setDoc(notifRef, cleanObjectForFirestore(newNotif)).catch((err) => {
+      console.warn('Firestore notification sync warning:', err);
+    });
   }
 
   return newNotif;
@@ -295,18 +376,28 @@ export function markNotificationAsRead(id: string, userId?: string, role?: strin
     markInKey(getStorageKey('admin'));
   }
 
+  if (id && id !== 'welcome-init') {
+    updateDoc(doc(db, 'notifications', id), { read: true }).catch(() => {});
+  }
+
   try {
     window.dispatchEvent(new CustomEvent(NOTIFICATION_EVENT, { detail: { userId } }));
   } catch {}
 }
 
 export function markAllNotificationsAsRead(userId?: string, role?: string): void {
+  const idsToUpdate: string[] = [];
   const markAllInKey = (key: string) => {
     try {
       const raw = localStorage.getItem(key);
       if (raw) {
         const list: AppNotificationItem[] = JSON.parse(raw);
-        const updated = list.map((n) => ({ ...n, read: true }));
+        const updated = list.map((n) => {
+          if (!n.read && n.id && n.id !== 'welcome-init') {
+            idsToUpdate.push(n.id);
+          }
+          return { ...n, read: true };
+        });
         localStorage.setItem(key, JSON.stringify(updated));
       }
     } catch {}
@@ -317,12 +408,34 @@ export function markAllNotificationsAsRead(userId?: string, role?: string): void
     markAllInKey(getStorageKey('admin'));
   }
 
+  idsToUpdate.forEach((nId) => {
+    updateDoc(doc(db, 'notifications', nId), { read: true }).catch(() => {});
+  });
+
   try {
     window.dispatchEvent(new CustomEvent(NOTIFICATION_EVENT, { detail: { userId } }));
   } catch {}
 }
 
 export function clearAllNotifications(userId?: string, role?: string): void {
+  const idsToDelete: string[] = [];
+  const collectIds = (key: string) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const list: AppNotificationItem[] = JSON.parse(raw);
+        list.forEach((n) => {
+          if (n.id && n.id !== 'welcome-init') idsToDelete.push(n.id);
+        });
+      }
+    } catch {}
+  };
+
+  collectIds(getStorageKey(userId));
+  if (role === 'admin' || userId === 'admin') {
+    collectIds(getStorageKey('admin'));
+  }
+
   try {
     localStorage.setItem(getStorageKey(userId), JSON.stringify([]));
     if (role === 'admin' || userId === 'admin') {
@@ -331,6 +444,23 @@ export function clearAllNotifications(userId?: string, role?: string): void {
     window.dispatchEvent(new CustomEvent(NOTIFICATION_EVENT, { detail: { userId } }));
   } catch (e) {
     console.warn('Error clearing notifications:', e);
+  }
+
+  // Delete from Firestore
+  idsToDelete.forEach((nId) => {
+    deleteDoc(doc(db, 'notifications', nId)).catch(() => {});
+  });
+
+  if (userId) {
+    const targets = role === 'admin' && userId !== 'admin' ? [userId, 'admin'] : [userId];
+    targets.forEach((tId) => {
+      const q = query(collection(db, 'notifications'), where('targetUserId', '==', tId));
+      getDocs(q)
+        .then((snap) => {
+          snap.forEach((d) => deleteDoc(d.ref).catch(() => {}));
+        })
+        .catch(() => {});
+    });
   }
 }
 
@@ -344,6 +474,10 @@ export function openNotificationModal(): void {
     window.dispatchEvent(new CustomEvent('eshuttle_open_notifications'));
   }
 }
+
+// Track which notifications have already fired a live chime/toast in this browser session
+const alertedNotificationIds = new Set<string>();
+const sessionBootTimestamp = Date.now();
 
 export function subscribeToNotifications(
   userId: string | undefined,
@@ -364,14 +498,71 @@ export function subscribeToNotifications(
     window.addEventListener('storage', handler);
   }
 
-  // Initial call
-  callback(getStoredNotifications(userId, role));
+  // Initial local emit
+  const initialItems = getStoredNotifications(userId, role);
+  initialItems.forEach((item) => alertedNotificationIds.add(item.id));
+  callback(initialItems);
+
+  // Attach Firestore real-time listener(s) for cross-device notification delivery
+  const unsubFirestoreList: Array<() => void> = [];
+
+  if (userId) {
+    const targetIds =
+      role === 'admin' && userId !== 'admin' ? [userId, 'admin'] : role === 'admin' ? ['admin'] : [userId];
+
+    targetIds.forEach((tId) => {
+      try {
+        const q = query(collection(db, 'notifications'), where('targetUserId', '==', tId));
+        const unsub = onSnapshot(
+          q,
+          (snapshot) => {
+            const remoteItems: AppNotificationItem[] = [];
+            snapshot.forEach((d) => {
+              const data = d.data() as AppNotificationItem;
+              remoteItems.push({
+                ...data,
+                id: d.id,
+              });
+            });
+
+            // Detect newly arrived unread notifications created after session boot (or unseen)
+            remoteItems.forEach((item) => {
+              if (!alertedNotificationIds.has(item.id)) {
+                alertedNotificationIds.add(item.id);
+                // Only play chime & show live toast if the notification is unread and arrived recently (within last 60s or after boot)
+                if (!item.read && item.timestamp >= sessionBootTimestamp - 15000) {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(
+                      new CustomEvent(INCOMING_ALERT_EVENT, {
+                        detail: { item },
+                      })
+                    );
+                  }
+                }
+              }
+            });
+
+            mergeAndSaveLocalNotifications(tId, remoteItems);
+            callback(getStoredNotifications(userId, role));
+          },
+          (err) => {
+            if (err.code !== 'permission-denied') {
+              console.warn('Firestore notifications listener error:', err);
+            }
+          }
+        );
+        unsubFirestoreList.push(unsub);
+      } catch (e) {
+        console.warn('Failed to attach Firestore notifications listener:', e);
+      }
+    });
+  }
 
   return () => {
     if (typeof window !== 'undefined') {
       window.removeEventListener(NOTIFICATION_EVENT, handler);
       window.removeEventListener('storage', handler);
     }
+    unsubFirestoreList.forEach((u) => u());
   };
 }
-

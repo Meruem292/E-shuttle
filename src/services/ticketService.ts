@@ -14,7 +14,13 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { getOrCreateChannel, sendChatMessage } from './chatService';
+import {
+  getOrCreateChannel,
+  sendChatMessage,
+  getChannelId,
+  endChatChannelSession,
+  reopenChatChannelSession,
+} from './chatService';
 import { logActivity } from './activityLogService';
 import { addAppNotification, playPickupChime } from './notificationService';
 
@@ -286,6 +292,9 @@ export async function createIncidentTicket(params: {
 // On-demand: Get or Create Follow-Up Chat Channel for a specific Ticket
 export async function getOrCreateTicketChatChannel(ticket: IncidentTicket): Promise<string> {
   if (ticket.channelId) {
+    if (ticket.status === 'open' || ticket.status === 'in_progress') {
+      await reopenChatChannelSession(ticket.channelId);
+    }
     return ticket.channelId;
   }
 
@@ -298,6 +307,10 @@ export async function getOrCreateTicketChatChannel(ticket: IncidentTicket): Prom
     `Ticket #${ticket.ticketNumber}: ${ticket.subject}`,
     `Incident: ${INCIDENT_CATEGORIES[ticket.category]?.label || 'Report'}`
   );
+
+  if (ticket.status === 'open' || ticket.status === 'in_progress') {
+    await reopenChatChannelSession(channelId);
+  }
 
   // Post reference note to chat
   const introMsg = `📋 [FOLLOW-UP FOR TICKET #${ticket.ticketNumber}]\nCategory: ${
@@ -462,8 +475,25 @@ export async function updateTicketStatus(
   }
 
   const local = getLocalTickets();
-  const idx = local.findIndex((t) => t.id === ticketId);
-  if (idx >= 0) {
+  let idx = local.findIndex((t) => t.id === ticketId);
+  let targetTicket: IncidentTicket | undefined = idx >= 0 ? local[idx] : undefined;
+
+  if (!targetTicket) {
+    try {
+      const snap = await getDoc(ticketRef);
+      if (snap.exists()) {
+        const d = snap.data() as IncidentTicket;
+        targetTicket = {
+          ...d,
+          id: snap.id,
+        };
+        local.unshift(targetTicket);
+        idx = 0;
+      }
+    } catch {}
+  }
+
+  if (idx >= 0 && targetTicket) {
     local[idx].status = status;
     if (adminNotes !== undefined) local[idx].adminNotes = adminNotes;
     if (dismissReason !== undefined) local[idx].dismissReason = dismissReason;
@@ -474,19 +504,71 @@ export async function updateTicketStatus(
     saveLocalTickets(local);
     notifyTicketSubscribers();
 
+    targetTicket = local[idx];
+    const isTerminalStatus = status === 'resolved' || status === 'closed' || status === 'dismissed';
+    const fallbackChanId = getChannelId(
+      targetTicket.reporterRole === 'driver' ? 'driver_admin' : 'user_admin',
+      targetTicket.reporterId,
+      'admin'
+    );
+    const chanIdsToUpdate = Array.from(
+      new Set([targetTicket.channelId, fallbackChanId].filter(Boolean) as string[])
+    );
+
+    if (isTerminalStatus) {
+      // Check if reporter still has any OTHER open or in_progress tickets using the same channel
+      const hasOtherActiveTicket = local.some(
+        (other) =>
+          other.id !== ticketId &&
+          other.reporterId === targetTicket!.reporterId &&
+          (other.status === 'open' || other.status === 'in_progress')
+      );
+
+      for (const cid of chanIdsToUpdate) {
+        if (cid === targetTicket.channelId || !hasOtherActiveTicket) {
+          try {
+            await sendChatMessage(
+              cid,
+              'admin',
+              'E-Shuttle Admin Support',
+              'admin',
+              `🔒 [SESSION ENDED] Ticket #${targetTicket.ticketNumber} has been marked as ${status.toUpperCase()}.${
+                adminNotes ? ` Resolution Note: "${adminNotes}"` : ''
+              } This support chat session is now closed.`
+            );
+          } catch {}
+          await endChatChannelSession(
+            cid,
+            `🔒 Session Ended — Ticket #${targetTicket.ticketNumber} (${status.toUpperCase()})`
+          );
+        }
+      }
+    } else if (status === 'open' || status === 'in_progress') {
+      for (const cid of chanIdsToUpdate) {
+        await reopenChatChannelSession(cid);
+      }
+    }
+
     // Notify the reporter about the status update
     addAppNotification(
       {
-        title: `Report #${local[idx].ticketNumber} Status: ${status.toUpperCase()}`,
+        title: `📋 Report #${targetTicket.ticketNumber}: ${status.toUpperCase().replace('_', ' ')}`,
         message: adminNotes
-          ? `Admin update: ${adminNotes}`
+          ? `Admin Resolution Note: "${adminNotes}"`
           : dismissReason
-          ? `Report dismissed: ${dismissReason}`
-          : `Your report status has been marked as ${status.toUpperCase()}`,
+          ? `Report Dismissed: "${dismissReason}"`
+          : `Your incident report #${targetTicket.ticketNumber} status is now ${status.toUpperCase().replace('_', ' ')}.`,
         type: 'support',
-        meta: { ticketId, status, adminNotes },
+        meta: {
+          ticketId,
+          ticketNumber: targetTicket.ticketNumber,
+          status,
+          adminNotes,
+          category: targetTicket.category,
+          priority: targetTicket.priority,
+        },
       },
-      local[idx].reporterId
+      targetTicket.reporterId
     );
 
     // Audit log ticket status update
@@ -495,8 +577,8 @@ export async function updateTicketStatus(
       actionLabel: `Ticket ${status.toUpperCase()}`,
       entityType: 'INCIDENT',
       entityId: ticketId,
-      entityName: local[idx].ticketNumber || ticketId,
-      summary: `Incident ticket "${local[idx].subject || ticketId}" was marked as ${status.toUpperCase()}${adminNotes ? `: "${adminNotes}"` : ''}`,
+      entityName: targetTicket.ticketNumber || ticketId,
+      summary: `Incident ticket "${targetTicket.subject || ticketId}" was marked as ${status.toUpperCase()}${adminNotes ? `: "${adminNotes}"` : ''}`,
       details: {
         summary: adminNotes || dismissReason || `Status updated to ${status}`,
         after: { ticketId, status, adminNotes, dismissReason, actionTaken },

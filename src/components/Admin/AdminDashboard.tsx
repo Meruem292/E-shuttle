@@ -18,7 +18,6 @@ import { EBikeManagement } from './EBikeManagement';
 import { AdminEBikeMap } from './AdminEBikeMap';
 import { StationManagement } from './StationManagement';
 import { ZoneManagement } from './ZoneManagement';
-import { AdminAnalyticsWidget } from './AdminAnalyticsWidget';
 import ActivityLogsView from './ActivityLogsView';
 import { AdminTutorialModal } from './AdminTutorialModal';
 import { listenToOperationalZones } from '../../services/zoneService';
@@ -62,9 +61,11 @@ import {
 import {
   subscribeToUserChannels,
   getOrCreateChannel,
+  archiveChatChannel,
   ChatChannel,
 } from '../../services/chatService';
 import { logActivity } from '../../services/activityLogService';
+import { addAppNotification } from '../../services/notificationService';
 import {
   LogOut,
   HelpCircle,
@@ -112,6 +113,11 @@ import {
   AlertOctagon,
   Check,
   Bike,
+  Archive,
+  ArchiveRestore,
+  ChevronDown,
+  ChevronUp,
+  ChevronLeft,
 } from 'lucide-react';
 import { useAppLogo, markLogoUrlAsFailed, officialLogoFallback } from '../../services/logoService';
 import { uploadLogoToFirebaseStorage, convertFileToBase64 } from '../../services/firebaseStorageService';
@@ -500,10 +506,52 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
   // Incident Tickets & Support Channels State
   const [supportChannels, setSupportChannels] = useState<ChatChannel[]>([]);
   const [incidentTickets, setIncidentTickets] = useState<IncidentTicket[]>([]);
-  const [ticketStatusFilter, setTicketStatusFilter] = useState<string>('ALL');
+  const [ticketStatusFilter, setTicketStatusFilter] = useState<string>('active');
   const [selectedTicketChannelId, setSelectedTicketChannelId] = useState<string | null>(null);
   const [directChatTarget, setDirectChatTarget] = useState<{ id: string; name: string; role: 'customer' | 'driver' | 'admin' } | null>(null);
   const [isSupportChatsModalOpen, setIsSupportChatsModalOpen] = useState<boolean>(false);
+  const [isHelpdeskExpanded, setIsHelpdeskExpanded] = useState<boolean>(true);
+  const [helpdeskViewTab, setHelpdeskViewTab] = useState<'active' | 'archived'>('active');
+  const [helpdeskPage, setHelpdeskPage] = useState<number>(1);
+  const HELPDESK_PAGE_SIZE = 4;
+  const AUTO_ARCHIVE_MS = 3 * 24 * 60 * 60 * 1000; // Auto-archive read chats inactive for > 3 days
+
+  const isSupportChannelArchived = React.useCallback(
+    (c: ChatChannel): boolean => {
+      if (c.archived === true) return true;
+      if (c.sessionStatus === 'ended') return true;
+      if (c.lastMessage?.includes('🔒 Session Ended') || c.lastMessage?.includes('🔒 [SESSION ENDED]')) {
+        return true;
+      }
+
+      // Check if channel is linked to tickets and all tickets for this reporter/channel are resolved/dismissed
+      const participantUid = c.id.replace(/^ua_|^da_/, '');
+      const matchingTickets = incidentTickets.filter(
+        (t) => t.channelId === c.id || (participantUid && t.reporterId === participantUid)
+      );
+      if (matchingTickets.length > 0) {
+        const hasActiveTicket = matchingTickets.some(
+          (t) => t.status === 'open' || t.status === 'in_progress'
+        );
+        const hasClosedTicket = matchingTickets.some(
+          (t) => t.status === 'resolved' || t.status === 'closed' || t.status === 'dismissed'
+        );
+        if (!hasActiveTicket && hasClosedTicket && c.archived !== false) {
+          return true;
+        }
+      }
+
+      // Auto-archive read conversations inactive for > 3 days
+      const unread = c.unreadCounts?.['admin'] || 0;
+      const lastActiveTime = new Date(c.updatedAt || c.lastMessageTime || 0).getTime();
+      if (unread === 0 && lastActiveTime > 0 && Date.now() - lastActiveTime > AUTO_ARCHIVE_MS) {
+        return true;
+      }
+
+      return false;
+    },
+    [incidentTickets, AUTO_ARCHIVE_MS]
+  );
   const [adminWarningModal, setAdminWarningModal] = useState<{
     ticket: IncidentTicket;
     reason: string;
@@ -526,7 +574,44 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     }
   });
 
+  const [managingAccount, setManagingAccount] = useState<{
+    type: 'driver' | 'customer' | 'admin';
+    id: string;
+  } | null>(null);
+  const [managingTicketId, setManagingTicketId] = useState<string | null>(null);
+  const [showAccountFilterDrawer, setShowAccountFilterDrawer] = useState<boolean>(false);
+
   // Native Back Button Handlers for Admin Modals
+  useBackHandler(
+    managingAccount !== null,
+    () => {
+      setManagingAccount(null);
+      return true;
+    },
+    22,
+    'admin-manage-account-drawer'
+  );
+
+  useBackHandler(
+    managingTicketId !== null,
+    () => {
+      setManagingTicketId(null);
+      return true;
+    },
+    22,
+    'admin-manage-ticket-drawer'
+  );
+
+  useBackHandler(
+    showAccountFilterDrawer,
+    () => {
+      setShowAccountFilterDrawer(false);
+      return true;
+    },
+    21,
+    'admin-account-filter-drawer'
+  );
+
   useBackHandler(
     rfidModalDriver !== null,
     () => {
@@ -688,6 +773,24 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               },
               severity: 'danger',
             }).catch(() => {});
+
+            // Notify customer of suspension
+            addAppNotification(
+              {
+                title: `⛔ Account Suspended (${days > 0 ? `${days} Day(s)` : 'Indefinite'})`,
+                message: `Your E-Shuttle account has been suspended by an Administrator for ${
+                  days > 0 ? `${days} day(s)` : 'an indefinite duration'
+                }. You may submit an appeal from the Suspension Notice screen.`,
+                type: 'warning',
+                meta: {
+                  userId: id,
+                  accountStatus: 'SUSPENDED',
+                  suspendedUntil,
+                },
+              },
+              id
+            );
+
             toast.success(`User "${name}" suspended for ${days > 0 ? `${days} days` : 'indefinite time'}.`);
           } else {
             await updateDoc(doc(db, 'drivers', id), {
@@ -717,6 +820,24 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               },
               severity: 'danger',
             }).catch(() => {});
+
+            // Notify driver of suspension
+            addAppNotification(
+              {
+                title: `⛔ Driver Account Suspended (${days > 0 ? `${days} Day(s)` : 'Indefinite'})`,
+                message: `Your E-Shuttle driver account has been suspended by an Administrator for ${
+                  days > 0 ? `${days} day(s)` : 'an indefinite duration'
+                }. You may submit a formal appeal for review.`,
+                type: 'warning',
+                meta: {
+                  driverId: id,
+                  accountStatus: 'SUSPENDED',
+                  suspendedUntil,
+                },
+              },
+              id
+            );
+
             toast.success(`Driver "${name}" suspended for ${days > 0 ? `${days} days` : 'indefinite time'}.`);
           }
           setSuspendModalData(null);
@@ -1104,6 +1225,22 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         severity: 'info',
       }).catch(() => {});
 
+      addAppNotification(
+        {
+          title: `📍 Operational Zone Assigned: ${matchedZone?.name || 'All Zones'}`,
+          message: `Administrator assigned your driver profile to operational zone "${
+            matchedZone?.name || 'All Operational Zones'
+          }".`,
+          type: 'account',
+          meta: {
+            driverId,
+            zoneId: zoneId || null,
+            zoneName: matchedZone?.name || null,
+          },
+        },
+        driverId
+      );
+
       toast.success(`Driver "${targetDriver?.fullName || driverId}" assigned to ${matchedZone?.name || 'Unassigned'}.`);
     } catch (err: any) {
       console.error('Error updating driver zone:', err);
@@ -1120,6 +1257,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     try {
       await updateDoc(doc(db, 'drivers', driverId), {
         accountStatus: newStatus,
+        ...(newStatus === 'APPROVED' ? { suspendedUntil: null } : {}),
         updatedAt: serverTimestamp(),
       });
       if (selectedDriverModal && selectedDriverModal.uid === driverId) {
@@ -1141,6 +1279,31 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         severity: newStatus === 'APPROVED' ? 'success' : 'danger',
       }).catch(() => {});
 
+      addAppNotification(
+        {
+          title:
+            newStatus === 'APPROVED'
+              ? `🎉 Driver Account Approved!`
+              : newStatus === 'REJECTED'
+              ? `❌ Driver Application Not Approved`
+              : `⛔ Driver Account Suspended`,
+          message:
+            newStatus === 'APPROVED'
+              ? `Congratulations ${
+                  targetDriver?.fullName || 'Driver'
+                }! Your E-Shuttle driver account is now APPROVED and active. You can now go ONLINE and accept passenger pickup requests.`
+              : newStatus === 'REJECTED'
+              ? `Your E-Shuttle driver application was not approved by the Administrator. Please contact Admin Support for assistance.`
+              : `Your E-Shuttle driver account has been suspended by the Administrator.`,
+          type: newStatus === 'APPROVED' ? 'account' : 'warning',
+          meta: {
+            driverId,
+            accountStatus: newStatus,
+          },
+        },
+        driverId
+      );
+
       toast.success(`Driver status updated to ${newStatus}.`);
     } catch (err: any) {
       console.error('Error updating driver status:', err);
@@ -1157,6 +1320,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     try {
       await updateDoc(doc(db, 'users', userId), {
         accountStatus: newStatus,
+        ...(newStatus === 'APPROVED' ? { suspendedUntil: null } : {}),
         updatedAt: serverTimestamp(),
       });
       if (selectedCustomer && selectedCustomer.uid === userId) {
@@ -1178,6 +1342,27 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         severity: newStatus === 'APPROVED' ? 'success' : 'danger',
       }).catch(() => {});
 
+      addAppNotification(
+        {
+          title:
+            newStatus === 'APPROVED'
+              ? `✅ Account Reinstated & Active`
+              : `⛔ Account Suspended`,
+          message:
+            newStatus === 'APPROVED'
+              ? `Welcome back ${
+                  targetCustomer?.fullName || 'User'
+                }! Your E-Shuttle account has been reinstated by an Administrator. You can now request shuttle pickups.`
+              : `Your E-Shuttle user account has been suspended by an Administrator.`,
+          type: newStatus === 'APPROVED' ? 'account' : 'warning',
+          meta: {
+            userId,
+            accountStatus: newStatus,
+          },
+        },
+        userId
+      );
+
       toast.success(`User status updated to ${newStatus}.`);
     } catch (err: any) {
       console.error('Error updating customer status:', err);
@@ -1190,6 +1375,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     try {
       await updateDoc(doc(db, 'drivers', driver.uid), {
         accountStatus: 'APPROVED',
+        suspendedUntil: null,
         updatedAt: serverTimestamp(),
       });
       setTargetRfidDriverId(driver.uid);
@@ -1215,6 +1401,19 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         },
         severity: 'success',
       }).catch(() => {});
+
+      addAppNotification(
+        {
+          title: `🎉 Driver Account Approved!`,
+          message: `Congratulations ${driver.fullName}! Your E-Shuttle driver application has been APPROVED by the Administrator. You can now go ONLINE and accept shuttle pickup requests.`,
+          type: 'account',
+          meta: {
+            driverId: driver.uid,
+            accountStatus: 'APPROVED',
+          },
+        },
+        driver.uid
+      );
 
       toast.success(`Driver "${driver.fullName}" approved! Ready for RFID card assignment.`);
       setRfidModalDriver({ ...driver, accountStatus: 'APPROVED' });
@@ -1536,33 +1735,11 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0">
           <button
-            onClick={() => {
-              setTutorialInitialStep(0);
-              setIsTutorialOpen(true);
-            }}
-            className="px-2.5 sm:px-3 py-1.5 bg-amber-400 hover:bg-amber-500 text-slate-900 border-2 border-amber-500 rounded-xl font-black text-xs uppercase flex items-center gap-1.5 active:scale-95 shadow-sm transition-all"
-            title="Open Simple Walkthrough: How to use E-Shuttle"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-slate-900" />
-            <span className="inline">How to Use</span>
-          </button>
-
-          <button
-            onClick={() => setIsFaqOpen(true)}
-            className="px-2.5 sm:px-3 py-1.5 bg-[#0D47A1] text-white hover:bg-[#1565C0] border-2 border-[#0D47A1] rounded-xl font-black text-xs uppercase flex items-center gap-1.5 active:scale-95 shadow-sm transition-all"
-            title="View Official Program Specs, FAQs, Routes & Developer Team"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-amber-300" />
-            <span className="inline">Info & FAQs</span>
-          </button>
-
-          <button
             onClick={() => setIsSupportChatsModalOpen(true)}
-            className="px-2.5 sm:px-3 py-1.5 bg-[#0D47A1] text-white hover:bg-[#1565C0] border-2 border-[#0D47A1] rounded-xl font-black text-xs uppercase flex items-center gap-1.5 active:scale-95 shadow-sm transition-all relative"
+            className="p-2 bg-[#0D47A1] text-white hover:bg-[#1565C0] border-2 border-[#0D47A1] rounded-xl flex items-center justify-center active:scale-95 shadow-sm transition-all relative shrink-0"
             title="Open Live Dispatch & Support Chats"
           >
-            <MessageSquare className="w-3.5 h-3.5 text-white" />
-            <span className="inline">Dispatch Chats</span>
+            <MessageSquare className="w-4 h-4 text-white" />
             {supportChannels.filter((c) => (c.unreadCounts?.['admin'] || 0) > 0).length > 0 && (
               <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.2 bg-rose-600 text-white font-black text-[9px] rounded-full animate-bounce">
                 {supportChannels.reduce((sum, c) => sum + (c.unreadCounts?.['admin'] || 0), 0) || supportChannels.length}
@@ -1811,14 +1988,9 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               </div>
               <div className="text-2xl font-black text-rose-700 flex items-baseline gap-2">
                 <span>{incidentTickets.length}</span>
-                {incidentTickets.filter((t) => t.status === 'open').length > 0 && (
-                  <span className="text-[10px] font-black bg-rose-600 text-white px-2 py-0.5 rounded-full shadow-sm animate-pulse">
-                    {incidentTickets.filter((t) => t.status === 'open').length} Open
-                  </span>
-                )}
               </div>
               <p className="text-[10px] text-rose-700 font-bold">
-                {incidentTickets.filter((t) => t.priority === 'emergency').length} Urgent Emergencies
+                Total Tickets
               </p>
             </div>
 
@@ -1848,14 +2020,6 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               <p className="text-[10px] text-slate-500 font-medium">Total finished trips</p>
             </div>
           </div>
-
-          {/* RIDE VOLUME, PEAK HOURS & SERVICE UTILIZATION ANALYTICS WIDGET */}
-          <AdminAnalyticsWidget
-            bookings={allBookings}
-            drivers={drivers}
-            zones={zones}
-            onNavigateToRides={() => setActiveTab('rides')}
-          />
 
           {/* INTEGRATED LIVE MAP */}
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md">
@@ -1942,9 +2106,14 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                         <p className="text-xs text-slate-500 font-medium">Driver: {booking.driverName || 'Searching for driver...'}</p>
                       </div>
                       <div className="text-right">
-                        <span className="inline-block text-[10px] font-extrabold text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
-                          Free Shuttle
-                        </span>
+                        <div className="flex items-center justify-end gap-1">
+                          <span className="inline-block text-[10px] font-extrabold text-white bg-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
+                            👥 {booking.passengerCount || 1} Pax
+                          </span>
+                          <span className="inline-block text-[10px] font-extrabold text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
+                            Free Shuttle
+                          </span>
+                        </div>
                         <div className="text-[10px] text-slate-500 font-medium mt-1">{booking.distanceKm} km</div>
                       </div>
                     </div>
@@ -2002,128 +2171,121 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* =========================================================================
-          VIEW 2: UNIFIED USERS & DRIVERS MANAGEMENT PORTAL
+          VIEW 2: UNIFIED USERS & DRIVERS MANAGEMENT PORTAL (MOBILE-FIRST COMPACT)
          ========================================================================= */}
       {(currentTab === 'users' || currentTab === 'customers' || currentTab === 'drivers') && (
-        <div className="space-y-4 animate-in fade-in duration-200 w-full min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setCreateRole('customer');
-                  setCreateError(null);
-                  setShowCreateAccountModal(true);
-                }}
-                className="px-3.5 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm active:scale-95 transition-all shrink-0"
-                title="Create a new user or driver account"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create Account</span>
-              </button>
-            </div>
-
-            {/* Unified Search Input */}
-            <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+        <div className="space-y-3 animate-in fade-in duration-200 w-full min-w-0">
+          {/* Row 1: Single Compact Search + Status Filter Drawer Trigger + Create CTA */}
+          <div className="flex items-center gap-2 w-full">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search name, phone, email, RFID..."
                 value={accountSearch}
                 onChange={(e) => setAccountSearch(e.target.value)}
-                className="w-full bg-white border-2 border-[#0D47A1] rounded-xl pl-9 pr-3 py-1.5 text-xs text-[#0D47A1] placeholder:text-slate-400 focus:outline-none focus:border-[#1565C0]"
+                className="w-full h-10 bg-white border-2 border-[#0D47A1] rounded-xl pl-9 pr-8 text-xs font-medium text-[#0D47A1] placeholder:text-slate-400 focus:outline-none focus:border-[#1565C0] shadow-xs"
               />
+              {accountSearch && (
+                <button
+                  type="button"
+                  onClick={() => setAccountSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0D47A1] text-xs font-bold p-1"
+                  title="Clear search"
+                >
+                  ✕
+                </button>
+              )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAccountFilterDrawer(true)}
+              className={`h-10 px-3 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 shadow-xs ${
+                accountStatusFilter !== 'ALL'
+                  ? 'bg-[#E3F2FD] border-[#0D47A1] text-[#0D47A1]'
+                  : 'bg-white border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]/60'
+              }`}
+              title="Filter accounts by status"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#0D47A1]" />
+              <span className="hidden sm:inline">Filter</span>
+              {accountStatusFilter !== 'ALL' && (
+                <span className="px-1.5 py-0.5 bg-[#0D47A1] text-white text-[9px] font-black rounded-md uppercase">
+                  {accountStatusFilter}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCreateRole('customer');
+                setCreateError(null);
+                setShowCreateAccountModal(true);
+              }}
+              className="h-10 px-3.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm active:scale-95 transition-all shrink-0 whitespace-nowrap"
+              title="Create a new user or driver account"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add</span>
+            </button>
           </div>
 
-          {/* Sub-tab Pill Switcher & Status Filter */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs">
-            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pb-1">
-              <button
-                onClick={() => setUserTabRole('ALL')}
-                className={`px-3 py-1.5 rounded-xl font-black uppercase text-[10px] tracking-wider shrink-0 transition-colors ${
-                  userTabRole === 'ALL'
-                    ? 'bg-[#0D47A1] text-white shadow-md'
-                    : 'bg-white text-[#0D47A1] border-2 border-[#0D47A1] hover:bg-[#E3F2FD]'
-                }`}
-              >
-                All Accounts ({customersOnly.length + drivers.length + adminsOnly.length})
-              </button>
-
-              <button
-                onClick={() => setUserTabRole('CUSTOMERS')}
-                className={`px-3 py-1.5 rounded-xl font-black uppercase text-[10px] tracking-wider shrink-0 transition-colors flex items-center gap-1.5 ${
-                  userTabRole === 'CUSTOMERS'
-                    ? 'bg-[#0D47A1] text-white shadow-md'
-                    : 'bg-white text-[#0D47A1] border-2 border-[#0D47A1] hover:bg-[#E3F2FD]'
-                }`}
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>Users ({customersOnly.length})</span>
-              </button>
-
-              <button
-                onClick={() => setUserTabRole('DRIVERS')}
-                className={`px-3 py-1.5 rounded-xl font-black uppercase text-[10px] tracking-wider shrink-0 transition-colors flex items-center gap-1.5 ${
-                  userTabRole === 'DRIVERS'
-                    ? 'bg-[#0D47A1] text-white shadow-md'
-                    : 'bg-white text-[#0D47A1] border-2 border-[#0D47A1] hover:bg-[#E3F2FD]'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Drivers ({drivers.length})</span>
-              </button>
-
-              <button
-                onClick={() => setUserTabRole('ADMINS')}
-                className={`px-3 py-1.5 rounded-xl font-black uppercase text-[10px] tracking-wider shrink-0 transition-colors flex items-center gap-1.5 ${
-                  userTabRole === 'ADMINS'
-                    ? 'bg-[#0D47A1] text-white shadow-md'
-                    : 'bg-white text-[#0D47A1] border-2 border-[#0D47A1] hover:bg-[#E3F2FD]'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Admins ({adminsOnly.length})</span>
-              </button>
-
-              <button
-                onClick={() => setUserTabRole('PENDING')}
-                className={`px-3 py-1.5 rounded-xl font-black uppercase text-[10px] tracking-wider shrink-0 transition-colors flex items-center gap-1.5 ${
-                  userTabRole === 'PENDING'
-                    ? 'bg-amber-600 text-white shadow-md'
-                    : pendingDrivers.length > 0
-                    ? 'bg-amber-50 text-amber-800 border-2 border-amber-400 hover:bg-amber-100'
-                    : 'bg-white text-[#0D47A1] border-2 border-[#0D47A1] hover:bg-[#E3F2FD]'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Pending Approvals ({pendingDrivers.length})</span>
-              </button>
-            </div>
-
-            {/* Status Filter Dropdown */}
-            <div className="flex items-center gap-1.5 shrink-0 self-start md:self-auto">
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Status:</span>
-              <select
-                value={accountStatusFilter}
-                onChange={(e) => setAccountStatusFilter(e.target.value)}
-                className="px-2.5 py-1 bg-white border-2 border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="ACTIVE">Active / Approved</option>
-                <option value="ONLINE">Online Drivers</option>
-                <option value="PENDING">Pending Approval</option>
-                <option value="SUSPENDED">Suspended</option>
-              </select>
-            </div>
+          {/* Row 2: Single-Line Horizontal Scrollable Role Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 flex-nowrap">
+            {[
+              {
+                id: 'ALL' as const,
+                label: `All (${customersOnly.length + drivers.length + adminsOnly.length})`,
+              },
+              {
+                id: 'DRIVERS' as const,
+                label: `Drivers (${drivers.length})`,
+              },
+              {
+                id: 'CUSTOMERS' as const,
+                label: `Users (${customersOnly.length})`,
+              },
+              {
+                id: 'PENDING' as const,
+                label: `Pending (${pendingDrivers.length})`,
+                highlight: pendingDrivers.length > 0,
+              },
+              {
+                id: 'ADMINS' as const,
+                label: `Admins (${adminsOnly.length})`,
+              },
+            ].map((tab) => {
+              const isActive = userTabRole === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setUserTabRole(tab.id)}
+                  className={`px-3 py-2 rounded-xl font-black text-xs whitespace-nowrap shrink-0 transition-all ${
+                    isActive
+                      ? tab.id === 'PENDING'
+                        ? 'bg-amber-600 text-white shadow-sm'
+                        : 'bg-[#0D47A1] text-white shadow-sm'
+                      : tab.highlight
+                      ? 'bg-amber-50 text-amber-900 border border-amber-400 hover:bg-amber-100'
+                      : 'bg-white text-[#0D47A1] border border-[#0D47A1]/40 hover:bg-[#E3F2FD]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Accounts Directory Grid */}
-          <div className="space-y-3 w-full min-w-0">
+          {/* Accounts Directory List */}
+          <div className="space-y-2.5 w-full min-w-0">
             {/* Show Drivers if Role is ALL, DRIVERS, or PENDING */}
             {(userTabRole === 'ALL' || userTabRole === 'DRIVERS' || userTabRole === 'PENDING') && (
-              <div className="space-y-3 w-full min-w-0">
+              <div className="space-y-2.5 w-full min-w-0">
                 {userTabRole === 'ALL' && (
-                  <div className="flex items-center justify-between pt-2 pb-1 border-b border-[#0D47A1]/20">
+                  <div className="flex items-center justify-between pt-1 pb-1 border-b border-[#0D47A1]/15">
                     <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1] flex items-center gap-1.5">
                       <Users className="w-3.5 h-3.5" />
                       <span>Shuttle Drivers ({filteredDrivers.length})</span>
@@ -2132,10 +2294,10 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 )}
 
                 {userTabRole === 'PENDING' && (
-                  <div className="flex items-center justify-between pt-2 pb-1 border-b-2 border-amber-400">
+                  <div className="flex items-center justify-between pt-1 pb-1 border-b-2 border-amber-400">
                     <h3 className="text-xs font-black uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
                       <UserCheck className="w-4 h-4 text-amber-600" />
-                      <span>Drivers Awaiting Admin Approval ({filteredDrivers.length})</span>
+                      <span>Drivers Awaiting Approval ({filteredDrivers.length})</span>
                     </h3>
                   </div>
                 )}
@@ -2147,209 +2309,114 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                       : 'No matching driver accounts found.'}
                   </div>
                 ) : (
-                  filteredDrivers.map((dr) => (
-                    <div
-                      key={dr.uid}
-                      className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 shadow-md hover:bg-[#E3F2FD]/30 transition-colors text-[#0D47A1] w-full min-w-0"
-                    >
-                      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                        <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-black text-xs uppercase shrink-0 shadow-sm mt-0.5 sm:mt-0">
-                          {dr.fullName?.charAt(0) || 'D'}
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#0D47A1] text-white shadow-sm shrink-0">
-                              DRIVER
-                            </span>
-                            <h3 className="font-black text-sm text-[#0D47A1] break-words">{dr.fullName}</h3>
-                            <span
-                              className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border shrink-0 ${
-                                dr.accountStatus === 'APPROVED'
-                                  ? 'bg-[#E3F2FD] text-[#0D47A1] border-[#0D47A1]'
-                                  : dr.accountStatus === 'PENDING'
-                                  ? 'bg-amber-50 text-amber-800 border-amber-300 animate-pulse'
-                                  : 'bg-rose-50 text-rose-600 border-rose-200'
-                              }`}
-                            >
-                              {dr.accountStatus}
-                            </span>
+                  filteredDrivers.map((dr) => {
+                    const assignedZoneName =
+                      zones.find((z) => z.id === dr.zoneId)?.name || dr.zoneName || 'All Zones';
 
+                    return (
+                      <div
+                        key={dr.uid}
+                        onClick={() => setManagingAccount({ type: 'driver', id: dr.uid })}
+                        className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 shadow-sm hover:bg-[#E3F2FD]/30 transition-colors text-[#0D47A1] w-full min-w-0 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="relative w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-black text-xs uppercase shrink-0 shadow-xs">
+                            {dr.fullName?.charAt(0) || 'D'}
                             <span
-                              className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
                                 dr.availability === 'ONLINE'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  ? 'bg-emerald-500'
                                   : dr.availability === 'BUSY'
-                                  ? 'bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1]'
-                                  : 'bg-slate-100 text-slate-600'
+                                  ? 'bg-blue-500'
+                                  : 'bg-slate-400'
                               }`}
-                            >
-                              {dr.availability || 'OFFLINE'}
-                            </span>
+                              title={dr.availability || 'OFFLINE'}
+                            />
+                          </div>
 
-                            {/* Zone Badge with Quick Assignment Selector */}
-                            <div className="flex items-center gap-1 bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-lg text-[10px] max-w-full">
-                              <span className="font-bold text-[#0D47A1] shrink-0">📍 Zone:</span>
-                              <select
-                                value={dr.zoneId || ''}
-                                onChange={(e) => handleUpdateDriverZone(dr.uid, e.target.value)}
-                                className="bg-transparent font-bold text-[#0D47A1] focus:outline-none cursor-pointer text-[10px] truncate max-w-[140px]"
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <h3 className="font-black text-sm text-[#0D47A1] truncate">{dr.fullName}</h3>
+                              <span
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md shrink-0 ${
+                                  dr.accountStatus === 'APPROVED'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : dr.accountStatus === 'PENDING'
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                }`}
                               >
-                                <option value="">No Zone (All)</option>
-                                {zones.map((zone) => (
-                                  <option key={zone.id} value={zone.id}>
-                                    {zone.name}
-                                  </option>
-                                ))}
-                              </select>
+                                {dr.accountStatus}
+                              </span>
                             </div>
 
-                            {dr.rfidCardUid ? (
-                              <span className="font-mono text-[10px] font-black text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-lg flex items-center gap-1 shrink-0">
-                                <CreditCard className="w-3 h-3 text-[#0D47A1]" />
-                                <span>RFID: {dr.rfidCardUid}</span>
+                            <div className="text-[11px] text-slate-600 font-medium truncate">
+                              <span>{assignedZoneName}</span>
+                              <span className="mx-1.5 text-slate-300">·</span>
+                              <span className="font-mono">
+                                {dr.rfidCardUid ? `RFID: ${dr.rfidCardUid}` : 'No RFID'}
                               </span>
-                            ) : (
-                              <span className="text-[10px] text-amber-700 italic font-bold shrink-0">
-                                * No RFID Linked
+                              <span className="mx-1.5 text-slate-300">·</span>
+                              <span className={dr.driverLicenseCardUrl ? 'text-emerald-700 font-bold' : 'text-amber-700'}>
+                                {dr.driverLicenseCardUrl ? 'License ✓' : 'No License'}
                               </span>
-                            )}
+                            </div>
 
-                            {dr.driverLicenseCardUrl ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setLicensePreviewUrl(dr.driverLicenseCardUrl || null);
-                                }}
-                                className="text-[10px] font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-2 py-0.5 rounded-lg flex items-center gap-1 transition-colors shrink-0"
-                                title="Click to view Driver's License Card photo"
-                              >
-                                <ImageIcon className="w-3 h-3 text-emerald-700" />
-                                <span>License Card Uploaded</span>
-                              </button>
-                            ) : (
-                              <span className="text-[10px] text-rose-700 font-bold bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg flex items-center gap-1 shrink-0">
-                                <AlertTriangle className="w-3 h-3 text-rose-600" />
-                                <span>No License Uploaded</span>
-                              </span>
-                            )}
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {dr.phone} · {dr.email}
+                            </p>
                           </div>
-                          <p className="text-xs text-slate-500 font-medium break-all sm:break-normal">
-                            {dr.phone} • {dr.email}
-                          </p>
-                          <p className="text-[10px] text-slate-500 font-medium">
-                            Vehicle: {sanitizeVehicleInfo(dr.vehicleInfo)} • Rating: ⭐ {dr.rating || '5.0'}
-                          </p>
+                        </div>
+
+                        {/* Compact Primary Actions (Max 2 buttons on mobile card) */}
+                        <div
+                          className="flex items-center gap-1.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {dr.accountStatus === 'PENDING' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleApproveAndOpenRfidModal(dr)}
+                              title="Approve driver and link RFID card"
+                              className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1 active:scale-95 transition-transform shadow-xs whitespace-nowrap"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5" />
+                              <span>Approve</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setDirectChatTarget({ id: dr.uid, name: dr.fullName, role: 'driver' })}
+                              title="Open direct dispatch chat with driver"
+                              className="h-9 w-9 sm:w-auto sm:px-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform shadow-xs"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Chat</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setManagingAccount({ type: 'driver', id: dr.uid })}
+                            title="Manage driver zone, RFID, license, and account status"
+                            className="h-9 px-2.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 rounded-xl text-xs font-black flex items-center gap-1 active:scale-95 transition-transform whitespace-nowrap"
+                          >
+                            <Settings className="w-3.5 h-3.5 text-[#0D47A1]" />
+                            <span>Manage</span>
+                          </button>
                         </div>
                       </div>
-
-                      {/* Actions */}
-                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0 justify-start xl:justify-end pt-2.5 xl:pt-0 border-t xl:border-t-0 border-[#0D47A1]/15 w-full xl:w-auto">
-                        <button
-                          onClick={() => setDirectChatTarget({ id: dr.uid, name: dr.fullName, role: 'driver' })}
-                          title="Open direct dispatch chat with driver"
-                          className="px-2.5 sm:px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform shadow-sm"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          <span>Chat</span>
-                        </button>
-
-                        <button
-                          onClick={() => setSelectedDriverModal(dr)}
-                          title="View driver profile and operational stats"
-                          className="px-2.5 sm:px-3 py-1.5 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD] text-[#0D47A1] rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform shadow-sm"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-[#0D47A1]" />
-                          <span>Profile</span>
-                        </button>
-
-                        {dr.accountStatus !== 'APPROVED' && (
-                          <button
-                            onClick={() => handleApproveAndOpenRfidModal(dr)}
-                            title="Approve driver application and assign RFID access card"
-                            className="px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black shadow-md uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-transform"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            <CreditCard className="w-3.5 h-3.5 text-[#90CAF9]" />
-                            <span>Approve & Link Card</span>
-                          </button>
-                        )}
-
-                        {dr.accountStatus === 'APPROVED' && (
-                          <button
-                            onClick={() => {
-                              setRfidModalDriver(dr);
-                              setModalRfidInput(latestScannedRfid?.rfidUid || dr.rfidCardUid || '');
-                              setModalSuccessMsg('');
-                            }}
-                            title="Update RFID access card UID assigned to driver"
-                            className="px-2.5 sm:px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-transform shadow-sm"
-                          >
-                            <CreditCard className="w-3.5 h-3.5 text-[#90CAF9]" />
-                            <span>{dr.rfidCardUid ? 'Change Card' : 'Link Card'}</span>
-                          </button>
-                        )}
-
-                        {dr.accountStatus === 'PENDING' && (
-                          <button
-                            onClick={() => handleUpdateDriverStatus(dr.uid, 'REJECTED')}
-                            title="Decline driver registration request"
-                            className="px-2.5 sm:px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            <span>Reject</span>
-                          </button>
-                        )}
-
-                        {dr.accountStatus === 'APPROVED' && (
-                          <button
-                            onClick={() => setSuspendModalData({ type: 'driver', id: dr.uid, name: dr.fullName })}
-                            title="Suspend driver operating privileges"
-                            className="px-2.5 sm:px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform"
-                          >
-                            <Ban className="w-3.5 h-3.5" />
-                            <span>Suspend</span>
-                          </button>
-                        )}
-
-                        {dr.accountStatus === 'SUSPENDED' && (
-                          <button
-                            onClick={() => handleUpdateDriverStatus(dr.uid, 'APPROVED')}
-                            title="Reactivate driver account"
-                            className="px-2.5 sm:px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            <span>Reactivate</span>
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() =>
-                            setDeleteConfirmTarget({
-                              id: dr.uid,
-                              name: dr.fullName,
-                              role: 'driver',
-                              email: dr.email,
-                            })
-                          }
-                          title="Permanently remove driver account from database"
-                          className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold active:scale-95 transition-transform flex items-center gap-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Delete</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}
 
             {/* Show Passengers if Role is ALL or CUSTOMERS */}
             {(userTabRole === 'ALL' || userTabRole === 'CUSTOMERS') && (
-              <div className="space-y-3 pt-2 w-full min-w-0">
+              <div className="space-y-2.5 pt-1 w-full min-w-0">
                 {userTabRole === 'ALL' && (
-                  <div className="flex items-center justify-between pt-2 pb-1 border-b border-[#0D47A1]/20">
+                  <div className="flex items-center justify-between pt-1 pb-1 border-b border-[#0D47A1]/15">
                     <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1] flex items-center gap-1.5">
                       <User className="w-3.5 h-3.5" />
                       <span>Users ({filteredCustomers.length})</span>
@@ -2369,91 +2436,62 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     return (
                       <div
                         key={cust.uid}
-                        className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 shadow-md hover:bg-[#E3F2FD]/30 transition-colors text-[#0D47A1] w-full min-w-0"
+                        onClick={() => setManagingAccount({ type: 'customer', id: cust.uid })}
+                        className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 shadow-sm hover:bg-[#E3F2FD]/30 transition-colors text-[#0D47A1] w-full min-w-0 cursor-pointer"
                       >
-                        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                          <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-black text-xs uppercase shrink-0 shadow-sm mt-0.5 sm:mt-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-black text-xs uppercase shrink-0 shadow-xs">
                             {cust.fullName?.charAt(0) || 'U'}
                           </div>
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] shrink-0">
-                                USER
-                              </span>
-                              <h3 className="font-black text-sm text-[#0D47A1] break-words">{cust.fullName}</h3>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <h3 className="font-black text-sm text-[#0D47A1] truncate">{cust.fullName}</h3>
                               <span
-                                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border shrink-0 ${
+                                className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md shrink-0 ${
                                   cust.accountStatus === 'SUSPENDED'
-                                    ? 'bg-rose-50 text-rose-600 border-rose-200'
-                                    : 'bg-[#E3F2FD] text-[#0D47A1] border-[#0D47A1]'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    : 'bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1]/30'
                                 }`}
                               >
                                 {cust.accountStatus || 'ACTIVE'}
                               </span>
                             </div>
-                            <p className="text-xs text-slate-500 font-medium break-all sm:break-normal">
-                              {cust.phone} • {cust.email}
-                            </p>
-                            <div className="text-[10px] text-slate-500 font-medium">
-                              Total Trips: <strong className="text-[#0D47A1]">{completedCount}</strong> • Joined: {formatDate(cust.createdAt)}
+
+                            <div className="text-[11px] text-slate-600 font-medium truncate">
+                              <span>{cust.phone}</span>
+                              <span className="mx-1.5 text-slate-300">·</span>
+                              <span className="font-mono tabular-nums">{completedCount} trips</span>
                             </div>
+
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {cust.email} · Joined {formatDate(cust.createdAt)}
+                            </p>
                           </div>
                         </div>
 
-                        {/* Actions */}
-                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0 justify-start xl:justify-end pt-2.5 xl:pt-0 border-t xl:border-t-0 border-[#0D47A1]/15 w-full xl:w-auto">
+                        {/* Compact Primary Actions */}
+                        <div
+                          className="flex items-center gap-1.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
+                            type="button"
                             onClick={() => setDirectChatTarget({ id: cust.uid, name: cust.fullName, role: 'customer' })}
                             title="Open direct support chat with user"
-                            className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-transform shadow-sm"
+                            className="h-9 w-9 sm:w-auto sm:px-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform shadow-xs"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
-                            <span>Chat</span>
+                            <span className="hidden sm:inline">Chat</span>
                           </button>
 
                           <button
-                            onClick={() => setSelectedCustomer(cust)}
-                            title="View user profile and transit history"
-                            className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD] text-[#0D47A1] rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-transform shadow-sm"
+                            type="button"
+                            onClick={() => setManagingAccount({ type: 'customer', id: cust.uid })}
+                            title="Manage user profile, trip history, and status"
+                            className="h-9 px-2.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 rounded-xl text-xs font-black flex items-center gap-1 active:scale-95 transition-transform whitespace-nowrap"
                           >
-                            <Eye className="w-3.5 h-3.5 text-[#0D47A1]" />
-                            <span>Profile</span>
-                          </button>
-
-                          {cust.accountStatus === 'SUSPENDED' ? (
-                            <button
-                              onClick={() => handleUpdateCustomerStatus(cust.uid, 'APPROVED')}
-                              title="Restore user account access"
-                              className="px-2.5 sm:px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform"
-                            >
-                              <CheckCircle className="w-3.5 h-3.5" />
-                              <span>Reactivate</span>
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => setSuspendModalData({ type: 'customer', id: cust.uid, name: cust.fullName })}
-                              title="Temporarily suspend user account"
-                              className="px-2.5 sm:px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform"
-                            >
-                              <Ban className="w-3.5 h-3.5" />
-                              <span>Suspend</span>
-                            </button>
-                          )}
-
-                          <button
-                            onClick={() =>
-                              setDeleteConfirmTarget({
-                                id: cust.uid,
-                                name: cust.fullName,
-                                role: 'customer',
-                                email: cust.email,
-                              })
-                            }
-                            title="Permanently remove user account from database"
-                            className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold active:scale-95 transition-transform flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Delete</span>
+                            <Settings className="w-3.5 h-3.5 text-[#0D47A1]" />
+                            <span>Manage</span>
                           </button>
                         </div>
                       </div>
@@ -2465,9 +2503,9 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
             {/* Show Administrators if Role is ALL or ADMINS */}
             {(userTabRole === 'ALL' || userTabRole === 'ADMINS') && (
-              <div className="space-y-3 pt-2 w-full min-w-0">
+              <div className="space-y-2.5 pt-1 w-full min-w-0">
                 {userTabRole === 'ALL' && (
-                  <div className="flex items-center justify-between pt-2 pb-1 border-b border-[#0D47A1]/20">
+                  <div className="flex items-center justify-between pt-1 pb-1 border-b border-[#0D47A1]/15">
                     <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1] flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>Platform Administrators ({filteredAdmins.length})</span>
@@ -2488,75 +2526,45 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     return (
                       <div
                         key={admin.uid}
-                        className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 shadow-md hover:bg-[#E3F2FD]/30 transition-colors text-[#0D47A1] w-full min-w-0"
+                        onClick={() => setManagingAccount({ type: 'admin', id: admin.uid })}
+                        className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3 shadow-sm hover:bg-[#E3F2FD]/30 transition-colors text-[#0D47A1] w-full min-w-0 cursor-pointer"
                       >
-                        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                          <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-black text-xs uppercase shrink-0 shadow-sm mt-0.5 sm:mt-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-black text-xs uppercase shrink-0 shadow-xs">
                             <ShieldCheck className="w-5 h-5 text-amber-300" />
                           </div>
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                              <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#0D47A1] text-white shadow-sm shrink-0">
-                                ADMINISTRATOR
-                              </span>
-                              {isSelf && (
-                                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 shrink-0">
-                                  You (Active)
-                                </span>
-                              )}
-                              <h3 className="font-black text-sm text-[#0D47A1] break-words">{admin.fullName}</h3>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <h3 className="font-black text-sm text-[#0D47A1] truncate">{admin.fullName}</h3>
                               {admin.username && (
                                 <span className="text-[10px] font-mono font-bold text-slate-500 shrink-0">
                                   @{admin.username}
                                 </span>
                               )}
+                              {isSelf && (
+                                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-300 shrink-0">
+                                  You
+                                </span>
+                              )}
                             </div>
-                            <p className="text-xs text-slate-500 font-medium break-all sm:break-normal">
-                              {admin.phone || 'No direct phone'} • {admin.email}
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {admin.phone || 'No direct phone'} · {admin.email}
                             </p>
-                            <div className="text-[10px] text-slate-400">
-                              Role: System Master Administrator • Created: {formatDate(admin.createdAt)}
-                            </div>
                           </div>
                         </div>
 
-                        {/* Actions */}
-                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0 justify-start xl:justify-end pt-2.5 xl:pt-0 border-t xl:border-t-0 border-[#0D47A1]/15 w-full xl:w-auto">
+                        <div
+                          className="flex items-center gap-1.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
-                            onClick={() => {
-                              setActiveTab('settings');
-                            }}
-                            title="Edit administrative credentials and system parameters"
-                            className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD] text-[#0D47A1] rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 active:scale-95 transition-transform shadow-sm"
+                            type="button"
+                            onClick={() => setManagingAccount({ type: 'admin', id: admin.uid })}
+                            className="h-9 px-2.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 rounded-xl text-xs font-black flex items-center gap-1 active:scale-95 transition-transform whitespace-nowrap"
                           >
-                            <UserCog className="w-3.5 h-3.5 text-[#0D47A1]" />
-                            <span>Edit Admin</span>
+                            <Settings className="w-3.5 h-3.5 text-[#0D47A1]" />
+                            <span>Manage</span>
                           </button>
-
-                          {!isSelf ? (
-                            <button
-                              onClick={() =>
-                                setDeleteConfirmTarget({
-                                  id: admin.uid,
-                                  name: admin.fullName,
-                                  role: 'admin',
-                                  email: admin.email,
-                                })
-                              }
-                              title="Permanently remove admin account from database"
-                              className="px-2.5 sm:px-3 py-1.5 sm:py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 active:scale-95 transition-transform"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete</span>
-                            </button>
-                          ) : (
-                            <span
-                              title="Active admin account cannot be deleted while logged in"
-                              className="px-2.5 py-1.5 text-[10px] font-bold text-slate-400 bg-slate-100 rounded-xl border border-slate-200 select-none shrink-0"
-                            >
-                              Active Session
-                            </span>
-                          )}
                         </div>
                       </div>
                     );
@@ -2572,36 +2580,35 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           VIEW 4: RIDES LOG & HISTORIES
          ========================================================================= */}
       {currentTab === 'rides' && (
-        <div className="space-y-4 animate-in fade-in duration-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
-            {/* Search Bar */}
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+        <div className="space-y-3 animate-in fade-in duration-200">
+          {/* Compact Search + Single-Line Status Filter Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-0 sm:max-w-xs">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search user, driver, route..."
                 value={rideSearch}
                 onChange={(e) => setRideSearch(e.target.value)}
-                className="w-full bg-white border-2 border-[#0D47A1] rounded-xl pl-9 pr-3 py-1.5 text-xs text-[#0D47A1] placeholder:text-slate-400 focus:outline-none focus:border-[#1565C0]"
+                className="w-full h-10 bg-white border-2 border-[#0D47A1] rounded-xl pl-9 pr-3 text-xs text-[#0D47A1] placeholder:text-slate-400 focus:outline-none focus:border-[#1565C0]"
               />
             </div>
-          </div>
 
-          {/* Ride Status Filter Tabs */}
-          <div className="flex items-center gap-2 text-xs">
-            {['ALL', 'ACTIVE', 'COMPLETED', 'CANCELLED'].map((st) => (
-              <button
-                key={st}
-                onClick={() => setRideStatusFilter(st)}
-                className={`px-3.5 py-1.5 rounded-xl font-black text-[10px] uppercase tracking-wider transition-colors ${
-                  rideStatusFilter === st
-                    ? 'bg-[#0D47A1] text-white shadow-md'
-                    : 'bg-white text-[#0D47A1] border-2 border-[#0D47A1] hover:bg-[#E3F2FD]'
-                }`}
-              >
-                {st}
-              </button>
-            ))}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap pb-0.5">
+              {['ALL', 'ACTIVE', 'COMPLETED', 'CANCELLED'].map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setRideStatusFilter(st)}
+                  className={`px-3 py-2 rounded-xl font-black text-[11px] uppercase tracking-wider whitespace-nowrap shrink-0 transition-colors ${
+                    rideStatusFilter === st
+                      ? 'bg-[#0D47A1] text-white shadow-sm'
+                      : 'bg-white text-[#0D47A1] border border-[#0D47A1]/40 hover:bg-[#E3F2FD]'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Rides List */}
@@ -2618,7 +2625,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-3 shadow-md cursor-pointer transition-all text-[#0D47A1]"
                 >
                   <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span
                         className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
                           ride.status === 'COMPLETED'
@@ -2629,6 +2636,9 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                         }`}
                       >
                         {ride.status}
+                      </span>
+                      <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#0D47A1] text-white border border-[#0D47A1]">
+                        👥 {ride.passengerCount || 1} Pax
                       </span>
                       <span className="text-[10px] text-slate-500 font-bold">Trip Record</span>
                     </div>
@@ -2970,6 +2980,46 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               <Save className="w-4 h-4 text-[#90CAF9]" />
               <span>{settingsSaving ? 'Saving Settings...' : 'Save All Settings & Secrets'}</span>
             </button>
+          </div>
+
+          {/* CARD 5: SYSTEM GUIDE, HOW TO USE & FAQS */}
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-[#0D47A1]" />
+                <div>
+                  <h3 className="font-black text-sm text-[#0D47A1]">Help, Walkthrough & System Info</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">
+                    Access the step-by-step platform walkthrough, FAQs, routes, and developer details
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setTutorialInitialStep(0);
+                  setIsTutorialOpen(true);
+                }}
+                className="py-3 px-4 bg-amber-400 hover:bg-amber-500 text-slate-900 border-2 border-amber-500 rounded-2xl font-black text-xs uppercase flex items-center justify-center gap-2 active:scale-95 shadow-sm transition-all"
+                title="Open Simple Walkthrough: How to use E-Shuttle"
+              >
+                <BookOpen className="w-4 h-4 text-slate-900" />
+                <span>How to Use</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsFaqOpen(true)}
+                className="py-3 px-4 bg-[#0D47A1] text-white hover:bg-[#1565C0] border-2 border-[#0D47A1] rounded-2xl font-black text-xs uppercase flex items-center justify-center gap-2 active:scale-95 shadow-sm transition-all"
+                title="View Official Program Specs, FAQs, Routes & Developer Team"
+              >
+                <HelpCircle className="w-4 h-4 text-amber-300" />
+                <span>Info & FAQs</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -3595,10 +3645,14 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
          ========================================================================= */}
       {currentTab === 'incidents' && (
         <div className="space-y-5 animate-in fade-in duration-200">
-          {/* Suspension Appeals Management Card */}
-          {(() => {
-            const suspensionAppeals = incidentTickets.filter(
-              (t) => t.subject?.includes('Suspension Appeal') || t.description?.includes('[SUSPENSION APPEAL]')
+          {/* Suspension Appeals Management Card (Only shows active/unresolved appeals; resolved appeals move to the Resolved tab) */}
+          {ticketStatusFilter !== 'resolved' && ticketStatusFilter !== 'dismissed' && (() => {
+            const activeSuspensionAppeals = incidentTickets.filter(
+              (t) =>
+                (t.subject?.includes('Suspension Appeal') || t.description?.includes('[SUSPENSION APPEAL]')) &&
+                t.status !== 'resolved' &&
+                t.status !== 'closed' &&
+                t.status !== 'dismissed'
             );
             return (
               <div className="bg-white border-2 border-rose-500 rounded-3xl p-4 shadow-md space-y-3">
@@ -3609,219 +3663,462 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     </div>
                     <div>
                       <h3 className="font-black text-sm text-[#0D47A1]">
-                        Account Suspension Appeals ({suspensionAppeals.length})
+                        Account Suspension Appeals ({activeSuspensionAppeals.length})
                       </h3>
                       <p className="text-[10px] text-slate-500 font-bold">
-                        Review and lift suspensions for users and drivers requesting investigation
+                        Pending appeals only — resolved appeals automatically move to the Resolved tab & end chat session
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {suspensionAppeals.length === 0 ? (
+                {activeSuspensionAppeals.length === 0 ? (
                   <div className="text-center py-6 text-slate-400 space-y-1 bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
                     <CheckCircle className="w-7 h-7 mx-auto text-emerald-500" />
                     <p className="text-xs font-bold text-slate-600">No pending suspension appeals</p>
                     <p className="text-[10px] text-slate-400">
-                      When suspended users or drivers submit formal appeals, they will appear here instantly.
+                      When suspended users or drivers submit formal appeals, they appear here until resolved.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {suspensionAppeals.map((ticket) => {
-                      const isResolved = ticket.status === 'resolved' || ticket.status === 'closed';
-                      return (
-                        <div
-                          key={ticket.id}
-                          className="p-4 bg-rose-50/50 border-2 border-rose-200 rounded-2xl space-y-2.5 shadow-sm"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="px-2.5 py-0.5 bg-rose-600 text-white font-black text-[10px] uppercase rounded-full">
-                                {ticket.reporterRole} Appeal
-                              </span>
-                              <span className="text-xs font-black text-[#0D47A1]">
-                                {ticket.reporterName}
-                              </span>
-                              <span className="text-[10px] text-slate-400 font-bold">
-                                Ticket #{ticket.ticketNumber}
-                              </span>
-                            </div>
-                            <span className={`px-2.5 py-0.5 font-bold text-[10px] rounded-full uppercase ${
-                              isResolved ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
-                            }`}>
-                              {ticket.status}
+                    {activeSuspensionAppeals.map((ticket) => (
+                      <div
+                        key={ticket.id}
+                        className="p-4 bg-rose-50/50 border-2 border-rose-200 rounded-2xl space-y-2.5 shadow-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-0.5 bg-rose-600 text-white font-black text-[10px] uppercase rounded-full">
+                              {ticket.reporterRole} Appeal
                             </span>
-                          </div>
-
-                          <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-700 whitespace-pre-line">
-                            {ticket.description}
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span className="text-xs font-black text-[#0D47A1]">
+                              {ticket.reporterName}
+                            </span>
                             <span className="text-[10px] text-slate-400 font-bold">
-                              Submitted: {ticket.createdAt ? new Date(ticket.createdAt).toLocaleString() : 'Recently'}
+                              Ticket #{ticket.ticketNumber}
                             </span>
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={async () => {
-                                  if (ticket.channelId) {
-                                    setSelectedTicketChannelId(ticket.channelId);
-                                  } else {
-                                    const ctype = ticket.reporterRole === 'driver' ? 'driver_admin' : 'user_admin';
-                                    const cid = await getOrCreateChannel(
-                                      ctype,
-                                      { id: 'admin', name: 'Platform Administrator', role: 'admin' },
-                                      { id: ticket.reporterId, name: ticket.reporterName, role: (ticket.reporterRole as any) || 'customer' },
-                                      undefined,
-                                      `Investigation: ${ticket.reporterName}`,
-                                      'Suspension Appeal & Review'
-                                    );
-                                    setSelectedTicketChannelId(cid);
-                                  }
-                                }}
-                                className="px-3 py-1.5 bg-[#0D47A1] text-white hover:bg-[#1565C0] font-black text-xs rounded-xl shadow flex items-center gap-1 active:scale-95 transition-transform"
-                              >
-                                <MessageSquare className="w-3.5 h-3.5" />
-                                <span>Investigation Chat</span>
-                              </button>
+                          </div>
+                          <span className="px-2.5 py-0.5 font-bold text-[10px] rounded-full uppercase bg-amber-100 text-amber-700">
+                            {ticket.status}
+                          </span>
+                        </div>
 
-                              {!isResolved && (
-                                <button
-                                  onClick={async () => {
-                                    try {
-                                      if (ticket.reporterRole === 'driver') {
-                                        await updateDoc(doc(db, 'drivers', ticket.reporterId), {
-                                          accountStatus: 'APPROVED',
-                                          suspendedUntil: null,
-                                          updatedAt: serverTimestamp(),
-                                        });
-                                      } else {
-                                        await updateDoc(doc(db, 'users', ticket.reporterId), {
-                                          accountStatus: 'APPROVED',
-                                          suspendedUntil: null,
-                                          updatedAt: serverTimestamp(),
-                                        });
-                                      }
-                                      await updateTicketStatus(ticket.id, 'resolved', 'Suspension lifted by admin upon appeal review.');
-                                      logActivity({
-                                        action: 'STATUS_CHANGE',
-                                        actionLabel: 'Suspension Lifted',
-                                        entityType: ticket.reporterRole === 'driver' ? 'DRIVER' : 'USER',
-                                        entityId: ticket.reporterId,
-                                        entityName: ticket.reporterName,
-                                        summary: `Suspension lifted for ${ticket.reporterName} following appeal review`,
-                                        details: { summary: `Admin approved appeal & lifted account suspension` },
-                                        performedBy: {
-                                          uid: currentUser?.uid || 'admin',
-                                          name: userProfile?.fullName || 'Platform Administrator',
-                                          role: 'admin',
-                                        },
-                                        severity: 'success',
-                                      }).catch(() => {});
-                                      toast.success(`Suspension successfully lifted for ${ticket.reporterName}!`);
-                                    } catch (e: any) {
-                                      console.error('Error lifting suspension:', e);
-                                      toast.error(e?.message || 'Failed to lift suspension');
-                                    }
-                                  }}
-                                  className="px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-500 font-black text-xs rounded-xl shadow flex items-center gap-1 active:scale-95 transition-transform"
-                                >
-                                  <CheckCircle className="w-3.5 h-3.5" />
-                                  <span>Lift Suspension (Approve)</span>
-                                </button>
-                              )}
-                            </div>
+                        <div className="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-700 whitespace-pre-line">
+                          {ticket.description}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="text-[10px] text-slate-400 font-bold">
+                            Submitted: {ticket.createdAt ? new Date(ticket.createdAt).toLocaleString() : 'Recently'}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              onClick={async () => {
+                                if (ticket.channelId) {
+                                  setSelectedTicketChannelId(ticket.channelId);
+                                } else {
+                                  const ctype = ticket.reporterRole === 'driver' ? 'driver_admin' : 'user_admin';
+                                  const cid = await getOrCreateChannel(
+                                    ctype,
+                                    { id: 'admin', name: 'Platform Administrator', role: 'admin' },
+                                    { id: ticket.reporterId, name: ticket.reporterName, role: (ticket.reporterRole as any) || 'customer' },
+                                    undefined,
+                                    `Investigation: ${ticket.reporterName}`,
+                                    'Suspension Appeal & Review'
+                                  );
+                                  setSelectedTicketChannelId(cid);
+                                }
+                              }}
+                              className="px-3 py-1.5 bg-[#0D47A1] text-white hover:bg-[#1565C0] font-black text-xs rounded-xl shadow flex items-center gap-1 active:scale-95 transition-transform"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>Investigation Chat</span>
+                            </button>
+
+                            <button
+                              onClick={async () => {
+                                try {
+                                  if (ticket.reporterRole === 'driver') {
+                                    await updateDoc(doc(db, 'drivers', ticket.reporterId), {
+                                      accountStatus: 'APPROVED',
+                                      suspendedUntil: null,
+                                      updatedAt: serverTimestamp(),
+                                    });
+                                  } else {
+                                    await updateDoc(doc(db, 'users', ticket.reporterId), {
+                                      accountStatus: 'APPROVED',
+                                      suspendedUntil: null,
+                                      updatedAt: serverTimestamp(),
+                                    });
+                                  }
+                                  await updateTicketStatus(
+                                    ticket.id,
+                                    'resolved',
+                                    'Suspension lifted by admin upon appeal review. Investigation session ended.'
+                                  );
+                                  addAppNotification(
+                                    {
+                                      title: `✅ Appeal Approved & Suspension Lifted!`,
+                                      message: `Your suspension appeal (#${ticket.ticketNumber}) was approved by an Administrator. Your account is now active and reinstated.`,
+                                      type: 'account',
+                                      meta: {
+                                        ticketId: ticket.id,
+                                        ticketNumber: ticket.ticketNumber,
+                                        accountStatus: 'APPROVED',
+                                      },
+                                    },
+                                    ticket.reporterId
+                                  );
+                                  logActivity({
+                                    action: 'STATUS_CHANGE',
+                                    actionLabel: 'Suspension Lifted',
+                                    entityType: ticket.reporterRole === 'driver' ? 'DRIVER' : 'USER',
+                                    entityId: ticket.reporterId,
+                                    entityName: ticket.reporterName,
+                                    summary: `Suspension lifted for ${ticket.reporterName} following appeal review`,
+                                    details: { summary: `Admin approved appeal & lifted account suspension` },
+                                    performedBy: {
+                                      uid: currentUser?.uid || 'admin',
+                                      name: userProfile?.fullName || 'Platform Administrator',
+                                      role: 'admin',
+                                    },
+                                    severity: 'success',
+                                  }).catch(() => {});
+                                  toast.success(
+                                    `Suspension lifted for ${ticket.reporterName}. Appeal moved to Resolved & chat session ended.`
+                                  );
+                                } catch (e: any) {
+                                  console.error('Error lifting suspension:', e);
+                                  toast.error(e?.message || 'Failed to lift suspension');
+                                }
+                              }}
+                              className="px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-500 font-black text-xs rounded-xl shadow flex items-center gap-1 active:scale-95 transition-transform"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5" />
+                              <span>Lift Suspension (Approve)</span>
+                            </button>
+
+                            <button
+                              onClick={async () => {
+                                await updateTicketStatus(
+                                  ticket.id,
+                                  'resolved',
+                                  'Suspension appeal reviewed and closed by administrator. Investigation session ended.'
+                                );
+                                toast.info(
+                                  `Appeal #${ticket.ticketNumber} marked as Resolved & chat session ended.`
+                                );
+                              }}
+                              className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-black text-xs rounded-xl flex items-center gap-1 active:scale-95 transition-transform"
+                            >
+                              <Check className="w-3.5 h-3.5 text-slate-600" />
+                              <span>End Session & Resolve</span>
+                            </button>
                           </div>
                         </div>
-                      );
-                    })}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
             );
           })()}
 
-          {/* Live 2-Way Helpdesk Support Channels Card Section */}
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 shadow-md space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center font-black shrink-0">
-                  <Headphones className="w-4.5 h-4.5 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-black text-sm text-[#0D47A1]">
-                    Live Helpdesk User Support Chats ({supportChannels.length})
-                  </h3>
-                  <p className="text-[10px] text-slate-500 font-bold">
-                    Direct Support & Investigation Threads with Admin
-                  </p>
-                </div>
-              </div>
-            </div>
+          {/* Live 2-Way Helpdesk Support Channels Card Section — Collapsible, Paginated & Auto-Archiving */}
+          {(() => {
+            const activeSupportChannels = supportChannels.filter((c) => !isSupportChannelArchived(c));
+            const archivedSupportChannels = supportChannels.filter((c) => isSupportChannelArchived(c));
+            const displayedChannels =
+              helpdeskViewTab === 'active' ? activeSupportChannels : archivedSupportChannels;
+            const totalPages = Math.max(1, Math.ceil(displayedChannels.length / HELPDESK_PAGE_SIZE));
+            const safePage = Math.min(helpdeskPage, totalPages);
+            const paginatedChannels = displayedChannels.slice(
+              (safePage - 1) * HELPDESK_PAGE_SIZE,
+              safePage * HELPDESK_PAGE_SIZE
+            );
+            const totalActiveUnread = activeSupportChannels.reduce(
+              (sum, c) => sum + (c.unreadCounts?.['admin'] || 0),
+              0
+            );
 
-            {supportChannels.length === 0 ? (
-              <div className="text-center py-6 text-slate-400 space-y-1 bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
-                <MessageSquare className="w-7 h-7 mx-auto text-slate-300" />
-                <p className="text-xs font-bold text-slate-600">No active user support chats</p>
-                <p className="text-[10px] text-slate-400">
-                  User support chats will automatically appear here when users or drivers open Help Desk.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {supportChannels.map((c) => {
-                  const unread = c.unreadCounts?.['admin'] || 0;
-                  return (
-                    <div
-                      key={c.id}
-                      onClick={() => setSelectedTicketChannelId(c.id)}
-                      className="p-3 bg-[#F8FAFC] hover:bg-[#E3F2FD] border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl cursor-pointer transition-all flex items-center justify-between gap-2 shadow-sm"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-[#0D47A1] truncate">
-                            {c.title || 'Support Chat'}
+            return (
+              <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 shadow-md space-y-3 transition-all">
+                {/* Collapsible Header Row */}
+                <div
+                  onClick={() => setIsHelpdeskExpanded((prev) => !prev)}
+                  className="flex items-center justify-between gap-2 cursor-pointer select-none"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center font-black shrink-0 relative">
+                      <Headphones className="w-4 h-4 text-white" />
+                      {totalActiveUnread > 0 && (
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full border-2 border-white animate-pulse" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-black text-sm text-[#0D47A1]">
+                          Live Helpdesk Support Chats ({activeSupportChannels.length})
+                        </h3>
+                        {totalActiveUnread > 0 && (
+                          <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-[10px] rounded-full animate-pulse">
+                            {totalActiveUnread} Unread
                           </span>
-                          {unread > 0 && (
-                            <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-[9px] rounded-full animate-pulse shrink-0">
-                              {unread} NEW
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-600 font-medium truncate">
-                          {c.lastMessage || 'Channel active'}
-                        </p>
-                        <p className="text-[9px] text-slate-400 font-bold">
-                          {c.updatedAt ? new Date(c.updatedAt).toLocaleString() : ''}
-                        </p>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-500 font-bold truncate">
+                        Inactive chats (&gt;3 days) &amp; resolved cases auto-archive to prevent clutter
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsHelpdeskExpanded((prev) => !prev);
+                    }}
+                    className="px-2.5 py-1.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] font-black text-xs rounded-xl flex items-center gap-1 shrink-0 transition-colors"
+                  >
+                    <span>{isHelpdeskExpanded ? 'Collapse' : 'Expand'}</span>
+                    {isHelpdeskExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Collapsible Body */}
+                {isHelpdeskExpanded && (
+                  <div className="pt-2.5 border-t border-slate-100 space-y-3 animate-in fade-in duration-150">
+                    {/* Active vs Archived Tabs + Quick Archive All Read */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHelpdeskViewTab('active');
+                            setHelpdeskPage(1);
+                          }}
+                          className={`px-3 py-1 rounded-xl text-xs font-black transition-all ${
+                            helpdeskViewTab === 'active'
+                              ? 'bg-[#0D47A1] text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          Active ({activeSupportChannels.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHelpdeskViewTab('archived');
+                            setHelpdeskPage(1);
+                          }}
+                          className={`px-3 py-1 rounded-xl text-xs font-black transition-all flex items-center gap-1 ${
+                            helpdeskViewTab === 'archived'
+                              ? 'bg-[#0D47A1] text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          <Archive className="w-3 h-3" />
+                          <span>Archived ({archivedSupportChannels.length})</span>
+                        </button>
                       </div>
 
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedTicketChannelId(c.id);
-                        }}
-                        className="px-3 py-1.5 bg-[#0D47A1] text-white font-black text-xs rounded-xl shadow shrink-0 hover:bg-[#1565C0] flex items-center gap-1 active:scale-95 transition-transform"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Chat</span>
-                      </button>
+                      {helpdeskViewTab === 'active' &&
+                        activeSupportChannels.some((c) => (c.unreadCounts?.['admin'] || 0) === 0) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const readChans = activeSupportChannels.filter(
+                                (c) => (c.unreadCounts?.['admin'] || 0) === 0
+                              );
+                              for (const ch of readChans) {
+                                await archiveChatChannel(ch.id, true);
+                              }
+                              toast.info(`Archived ${readChans.length} read support chat(s).`);
+                            }}
+                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] rounded-xl flex items-center gap-1 transition-colors"
+                            title="Move all read chats to Archived"
+                          >
+                            <Archive className="w-3 h-3 text-slate-500" />
+                            <span>Archive All Read</span>
+                          </button>
+                        )}
                     </div>
-                  );
-                })}
+
+                    {displayedChannels.length === 0 ? (
+                      <div className="text-center py-6 text-slate-400 space-y-1 bg-[#F8FAFC] rounded-2xl border border-dashed border-slate-200">
+                        <MessageSquare className="w-7 h-7 mx-auto text-slate-300" />
+                        <p className="text-xs font-bold text-slate-600">
+                          {helpdeskViewTab === 'active'
+                            ? 'No active user support chats'
+                            : 'No archived support chats'}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {helpdeskViewTab === 'active'
+                            ? 'New support inquiries appear here. Inactive (>3 days) and resolved threads move to Archived.'
+                            : 'Resolved or inactive support conversations are stored here.'}
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {paginatedChannels.map((c) => {
+                            const unread = c.unreadCounts?.['admin'] || 0;
+                            const isEnded =
+                              c.sessionStatus === 'ended' ||
+                              c.lastMessage?.includes('🔒 Session Ended') ||
+                              c.lastMessage?.includes('🔒 [SESSION ENDED]');
+
+                            return (
+                              <div
+                                key={c.id}
+                                onClick={() => setSelectedTicketChannelId(c.id)}
+                                className="p-3 bg-[#F8FAFC] hover:bg-[#E3F2FD]/60 border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl cursor-pointer transition-all flex items-center justify-between gap-2 shadow-xs"
+                              >
+                                <div className="min-w-0 space-y-0.5 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-black text-[#0D47A1] truncate">
+                                      {c.title || 'Support Chat'}
+                                    </span>
+                                    {unread > 0 && (
+                                      <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-[9px] rounded-full animate-pulse shrink-0">
+                                        {unread} NEW
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[11px] text-slate-600 font-medium truncate">
+                                    {c.lastMessage || 'Channel active'}
+                                  </p>
+                                  <p className="text-[9px] text-slate-400 font-bold tabular-nums">
+                                    {c.updatedAt ? new Date(c.updatedAt).toLocaleString() : ''}
+                                  </p>
+                                </div>
+
+                                <div
+                                  className="flex items-center gap-1.5 shrink-0"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {helpdeskViewTab === 'active' ? (
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await archiveChatChannel(c.id, true);
+                                        toast.info(`Archived "${c.title || 'Support Chat'}"`);
+                                      }}
+                                      className="p-2 bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-700 border border-slate-200 rounded-xl transition-colors"
+                                      title="Archive this chat"
+                                    >
+                                      <Archive className="w-3.5 h-3.5" />
+                                    </button>
+                                  ) : (
+                                    !isEnded && (
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          await archiveChatChannel(c.id, false);
+                                          toast.info(`Restored "${c.title || 'Support Chat'}" to Active`);
+                                        }}
+                                        className="p-2 bg-white hover:bg-slate-100 text-[#0D47A1] border border-slate-200 rounded-xl transition-colors"
+                                        title="Restore chat to Active"
+                                      >
+                                        <ArchiveRestore className="w-3.5 h-3.5" />
+                                      </button>
+                                    )
+                                  )}
+
+                                  {isEnded ? (
+                                    <span
+                                      onClick={() => setSelectedTicketChannelId(c.id)}
+                                      className="px-2.5 py-1.5 bg-slate-100 text-slate-500 border border-slate-200 font-black text-[11px] rounded-xl flex items-center gap-1 whitespace-nowrap"
+                                      title="Session ended — click to view transcript"
+                                    >
+                                      <span>🔒 Ended</span>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedTicketChannelId(c.id)}
+                                      className="px-3 py-1.5 bg-[#0D47A1] text-white font-black text-xs rounded-xl shadow-xs hover:bg-[#1565C0] flex items-center gap-1 active:scale-95 transition-transform"
+                                    >
+                                      <MessageSquare className="w-3.5 h-3.5" />
+                                      <span>Chat</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {/* Pagination Controls when more than 4 chats */}
+                        {totalPages > 1 && (
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                            <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                              Showing {(safePage - 1) * HELPDESK_PAGE_SIZE + 1}–
+                              {Math.min(safePage * HELPDESK_PAGE_SIZE, displayedChannels.length)} of{' '}
+                              {displayedChannels.length} chats
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={safePage <= 1}
+                                onClick={() => setHelpdeskPage((p) => Math.max(1, p - 1))}
+                                className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 font-black rounded-xl flex items-center gap-1 transition-colors"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                                <span>Prev</span>
+                              </button>
+                              <span className="px-2.5 py-1 bg-[#E3F2FD] text-[#0D47A1] font-black rounded-xl tabular-nums">
+                                {safePage} / {totalPages}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={safePage >= totalPages}
+                                onClick={() => setHelpdeskPage((p) => Math.min(totalPages, p + 1))}
+                                className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 font-black rounded-xl flex items-center gap-1 transition-colors"
+                              >
+                                <span>Next</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Ticket Filter Chips */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
             {[
-              { id: 'ALL', label: `All (${incidentTickets.length})` },
+              {
+                id: 'active',
+                label: `Active (${
+                  incidentTickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length
+                })`,
+              },
               { id: 'open', label: `Open (${incidentTickets.filter((t) => t.status === 'open').length})` },
-              { id: 'in_progress', label: `In Progress (${incidentTickets.filter((t) => t.status === 'in_progress').length})` },
-              { id: 'resolved', label: `Resolved (${incidentTickets.filter((t) => t.status === 'resolved' || t.status === 'closed').length})` },
-              { id: 'dismissed', label: `Dismissed (${incidentTickets.filter((t) => t.status === 'dismissed').length})` },
+              {
+                id: 'in_progress',
+                label: `In Progress (${incidentTickets.filter((t) => t.status === 'in_progress').length})`,
+              },
+              {
+                id: 'resolved',
+                label: `Resolved (${
+                  incidentTickets.filter((t) => t.status === 'resolved' || t.status === 'closed').length
+                })`,
+              },
+              {
+                id: 'dismissed',
+                label: `Dismissed (${incidentTickets.filter((t) => t.status === 'dismissed').length})`,
+              },
             ].map((f) => (
               <button
                 key={f.id}
@@ -3840,254 +4137,140 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           {/* Tickets List */}
           <div className="space-y-3">
             {incidentTickets.filter((t) => {
-              if (ticketStatusFilter === 'ALL') return true;
+              if (ticketStatusFilter === 'active') return t.status === 'open' || t.status === 'in_progress';
               if (ticketStatusFilter === 'resolved') return t.status === 'resolved' || t.status === 'closed';
               return t.status === ticketStatusFilter;
             }).length === 0 ? (
               <div className="bg-white border-2 border-slate-200 rounded-3xl p-10 text-center text-slate-400 space-y-2">
                 <ShieldAlert className="w-10 h-10 mx-auto text-slate-300" />
-                <p className="text-sm font-bold text-slate-600">No incident tickets matching filter</p>
+                <p className="text-sm font-bold text-slate-600">
+                  {ticketStatusFilter === 'active'
+                    ? 'No active incident reports or appeals'
+                    : 'No incident tickets matching filter'}
+                </p>
               </div>
             ) : (
               incidentTickets
                 .filter((t) => {
-                  if (ticketStatusFilter === 'ALL') return true;
+                  if (ticketStatusFilter === 'active') return t.status === 'open' || t.status === 'in_progress';
                   if (ticketStatusFilter === 'resolved') return t.status === 'resolved' || t.status === 'closed';
                   return t.status === ticketStatusFilter;
                 })
                 .map((ticket) => {
                   const catInfo = INCIDENT_CATEGORIES[ticket.category] || INCIDENT_CATEGORIES.other;
+                  const isTicketEnded =
+                    ticket.status === 'resolved' ||
+                    ticket.status === 'closed' ||
+                    ticket.status === 'dismissed';
 
                   return (
                     <div
                       key={ticket.id}
-                      className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 shadow-md space-y-3"
+                      onClick={() => setManagingTicketId(ticket.id)}
+                      className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3.5 sm:p-4 shadow-sm hover:bg-[#E3F2FD]/25 transition-colors space-y-2.5 cursor-pointer"
                     >
-                      {/* Ticket Header Row */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black bg-[#0D47A1] text-white px-2.5 py-1 rounded-xl">
+                      {/* Compact Ticket Header Row */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          <span className="text-xs font-mono font-black bg-[#0D47A1] text-white px-2 py-0.5 rounded-lg shrink-0">
                             #{ticket.ticketNumber}
                           </span>
-                          <span className={`text-[10px] font-black px-2.5 py-1 rounded-xl uppercase ${catInfo.color}`}>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg uppercase shrink-0 ${catInfo.color}`}>
                             {catInfo.icon} {catInfo.label}
                           </span>
                           <span
-                            className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase shrink-0 ${
                               ticket.priority === 'emergency'
-                                ? 'bg-rose-600 text-white font-black animate-pulse'
+                                ? 'bg-rose-600 text-white'
                                 : ticket.priority === 'high'
                                 ? 'bg-orange-100 text-orange-800'
                                 : 'bg-slate-100 text-slate-700'
                             }`}
                           >
-                            {ticket.priority} Priority
+                            {ticket.priority}
                           </span>
-                          {ticket.actionTaken && ticket.actionTaken !== 'none' && (
-                            <span className="px-2 py-0.5 bg-amber-100 text-amber-900 border border-amber-300 rounded-full text-[10px] font-black uppercase">
-                              Action: {ticket.actionTaken.replace('_', ' ')}
-                            </span>
-                          )}
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase shrink-0 ${
+                              ticket.status === 'resolved' || ticket.status === 'closed'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : ticket.status === 'dismissed'
+                                ? 'bg-slate-100 text-slate-600'
+                                : 'bg-amber-50 text-amber-800 border border-amber-300'
+                            }`}
+                          >
+                            {ticket.status.replace('_', ' ')}
+                          </span>
                         </div>
 
-                        {/* Ticket Status Controls */}
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={ticket.status}
-                            onChange={(e) => {
-                              const newStatus = e.target.value as any;
-                              updateTicketStatus(ticket.id, newStatus);
-                              toast.info(`Ticket #${ticket.ticketNumber} updated to ${newStatus.toUpperCase().replace('_', ' ')}.`);
-                            }}
-                            className="bg-slate-50 border-2 border-[#0D47A1] text-[#0D47A1] font-black text-xs rounded-xl px-2.5 py-1 focus:outline-none"
-                          >
-                            <option value="open">OPEN</option>
-                            <option value="in_progress">IN PROGRESS</option>
-                            <option value="resolved">RESOLVED</option>
-                            <option value="dismissed">DISMISSED</option>
-                            <option value="closed">CLOSED</option>
-                          </select>
+                        {/* Compact Primary Actions */}
+                        <div
+                          className="flex items-center gap-1.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {isTicketEnded ? (
+                            <span
+                              className="h-9 px-2.5 bg-slate-100 text-slate-500 border border-slate-200 font-black text-[11px] rounded-xl flex items-center gap-1 whitespace-nowrap select-none"
+                              title="This report is resolved — chat session has ended"
+                            >
+                              <span>🔒 Session Ended</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  if (ticket.channelId) {
+                                    setSelectedTicketChannelId(ticket.channelId);
+                                  } else {
+                                    const cid = await getOrCreateTicketChatChannel(ticket);
+                                    setSelectedTicketChannelId(cid);
+                                  }
+                                } catch {
+                                  toast.error('Could not open chat channel.');
+                                }
+                              }}
+                              className="h-9 w-9 sm:w-auto sm:px-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-xs rounded-xl shadow-xs flex items-center justify-center gap-1 active:scale-95 transition-transform"
+                              title="Open Chat with Reporter"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Chat</span>
+                            </button>
+                          )}
 
                           <button
-                            onClick={async () => {
-                              try {
-                                const cid = await getOrCreateTicketChatChannel(ticket);
-                                setSelectedTicketChannelId(cid);
-                              } catch (e) {
-                                toast.error('Could not open chat channel.');
-                              }
-                            }}
-                            className="px-3 py-1 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-xs rounded-xl shadow flex items-center gap-1 active:scale-95 transition-transform"
-                            title="Open Chat"
+                            type="button"
+                            onClick={() => setManagingTicketId(ticket.id)}
+                            className="h-9 px-2.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 font-black text-xs rounded-xl flex items-center gap-1 active:scale-95 transition-transform whitespace-nowrap"
+                            title="Manage ticket status, warning, suspension, and resolution"
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>Chat</span>
+                            <Settings className="w-3.5 h-3.5 text-[#0D47A1]" />
+                            <span>Manage</span>
                           </button>
                         </div>
                       </div>
 
-                      {/* Ticket Summary Body */}
-                      <div className="space-y-1.5 text-xs">
-                        <h3 className="font-black text-sm text-[#0D47A1]">{ticket.subject}</h3>
-                        <p className="text-slate-700 font-semibold bg-[#F8FAFC] p-3 rounded-2xl border border-slate-200 leading-relaxed whitespace-pre-line">
+                      {/* Ticket Subject & 2-Line Preview */}
+                      <div className="space-y-1">
+                        <h3 className="font-black text-sm text-[#0D47A1] leading-snug">{ticket.subject}</h3>
+                        <p className="text-xs text-slate-600 font-medium line-clamp-2 leading-relaxed">
                           {ticket.description}
                         </p>
                       </div>
 
-                      {/* Tagged Trip Snapshot Audit Box */}
-                      {ticket.tripSnapshot && (
-                        <div className="bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-2xl p-3 space-y-2 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-black uppercase tracking-wider bg-[#0D47A1] text-white px-2 py-0.5 rounded-md flex items-center gap-1">
-                              <Bike className="w-3 h-3" />
-                              <span>Tagged Trip Audit Record</span>
-                            </span>
-                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase ${
-                              ticket.tripSnapshot.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                            }`}>
-                              {ticket.tripSnapshot.status || 'Trip Record'}
-                            </span>
-                          </div>
-
-                          <div className="space-y-1 text-[#0D47A1]">
-                            <div className="flex items-center gap-1.5 font-bold">
-                              <span className="truncate">{ticket.tripSnapshot.pickupAddress || 'Pickup Station'}</span>
-                              <span className="shrink-0 text-slate-400 font-normal">➔</span>
-                              <span className="truncate">{ticket.tripSnapshot.destinationAddress || 'Drop-off Station'}</span>
-                            </div>
-                            <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-medium">
-                              {ticket.tripSnapshot.driverName && (
-                                <span>Driver: <strong className="text-slate-800">{ticket.tripSnapshot.driverName}</strong></span>
-                              )}
-                              {ticket.tripSnapshot.customerName && (
-                                <span>Passenger: <strong className="text-slate-800">{ticket.tripSnapshot.customerName}</strong></span>
-                              )}
-                              {ticket.tripSnapshot.driverVehicleInfo && (
-                                <span>Vehicle: <strong className="text-slate-800">{ticket.tripSnapshot.driverVehicleInfo}</strong></span>
-                              )}
-                              {ticket.tripSnapshot.distanceKm && (
-                                <span>{ticket.tripSnapshot.distanceKm} km</span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Admin Notes if present */}
-                      {ticket.adminNotes && (
-                        <div className="bg-blue-50 border border-[#0D47A1]/20 rounded-2xl p-2.5 text-xs text-[#0D47A1]">
-                          <span className="font-black block text-[10px] uppercase tracking-wider mb-0.5 text-[#0D47A1]/70">
-                            Resolution / Investigation Note:
-                          </span>
-                          <p className="font-semibold">{ticket.adminNotes}</p>
-                        </div>
-                      )}
-
-                      {/* Direct Incident Action Buttons */}
-                      <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              if (ticket.channelId) {
-                                setSelectedTicketChannelId(ticket.channelId);
-                              } else {
-                                const ctype = ticket.reporterRole === 'driver' ? 'driver_admin' : 'user_admin';
-                                const cid = await getOrCreateChannel(
-                                  ctype,
-                                  { id: 'admin', name: 'Platform Administrator', role: 'admin' },
-                                  { id: ticket.reporterId, name: ticket.reporterName, role: (ticket.reporterRole as any) || 'customer' },
-                                  undefined,
-                                  `Investigation: ${ticket.reporterName}`,
-                                  `Ticket #${ticket.ticketNumber} - ${ticket.subject}`
-                                );
-                                setSelectedTicketChannelId(cid);
-                              }
-                            }}
-                            className="px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5 text-[#90CAF9]" />
-                            <span>Chat with Reporter</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setAdminWarningModal({ ticket, reason: '' })}
-                            className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
-                          >
-                            <AlertOctagon className="w-3.5 h-3.5 text-amber-600" />
-                            <span>Issue Warning</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSuspendModalData({
-                                type: ticket.reporterRole === 'driver' ? 'driver' : 'customer',
-                                id: ticket.reporterId,
-                                name: ticket.reporterName,
-                              })
-                            }
-                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
-                          >
-                            <Ban className="w-3.5 h-3.5 text-rose-600" />
-                            <span>Suspend {ticket.reporterRole === 'driver' ? 'Driver' : 'User'}</span>
-                          </button>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAdminResolutionModal({
-                                ticket,
-                                status: 'dismissed',
-                                note: ticket.adminNotes || '',
-                              })
-                            }
-                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black flex items-center gap-1 transition-colors"
-                          >
-                            <XCircle className="w-3.5 h-3.5 text-slate-500" />
-                            <span>Dismiss</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAdminResolutionModal({
-                                ticket,
-                                status: 'resolved',
-                                note: ticket.adminNotes || '',
-                              })
-                            }
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1 transition-colors shadow"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Resolve</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Reporter & Metadata Details */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-slate-500">
-                        <div className="flex items-center gap-3">
-                          <span>
-                            Reporter: <strong className="text-[#0D47A1]">{ticket.reporterName}</strong> ({ticket.reporterRole})
-                          </span>
-                          {ticket.locationAddress && (
-                            <span>
-                              Location: <strong className="text-slate-700">{ticket.locationAddress}</strong>
-                            </span>
-                          )}
-                          {ticket.vehicleInfo && (
-                            <span>
-                              Shuttle #: <strong className="text-slate-700">{ticket.vehicleInfo}</strong>
-                            </span>
-                          )}
-                        </div>
-
-                        <span className="text-slate-400">
-                          Filed: {new Date(ticket.createdAt).toLocaleString()}
+                      {/* Quiet Unboxed Metadata Footer */}
+                      <div className="text-[11px] text-slate-500 font-medium flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <span>
+                          Reporter: <strong className="text-[#0D47A1]">{ticket.reporterName}</strong> ({ticket.reporterRole})
+                        </span>
+                        {ticket.tripSnapshot && (
+                          <>
+                            <span className="text-slate-300">·</span>
+                            <span className="text-[#0D47A1] font-bold">Tagged Trip Attached</span>
+                          </>
+                        )}
+                        <span className="text-slate-300">·</span>
+                        <span className="text-slate-400 tabular-nums">
+                          {new Date(ticket.createdAt).toLocaleDateString()}
                         </span>
                       </div>
                     </div>
@@ -4812,53 +4995,817 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               </button>
             </div>
 
-            {supportChannels.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 space-y-2 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                <MessageSquare className="w-8 h-8 mx-auto text-slate-300" />
-                <p className="text-xs font-bold text-slate-600">No active support chat channels</p>
-              </div>
-            ) : (
-              <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
-                {supportChannels.map((c) => {
-                  const unread = c.unreadCounts?.['admin'] || 0;
-                  return (
-                    <div
-                      key={c.id}
-                      onClick={() => {
-                        setIsSupportChatsModalOpen(false);
-                        setSelectedTicketChannelId(c.id);
-                      }}
-                      className="p-3.5 bg-slate-50 hover:bg-[#E3F2FD] border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl cursor-pointer transition-all flex items-center justify-between gap-3 shadow-xs"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-[#0D47A1] truncate">{c.title || 'Support Chat'}</span>
-                          {unread > 0 && (
-                            <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-[9px] rounded-full animate-pulse shrink-0">
-                              {unread} NEW
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-600 font-medium truncate">{c.lastMessage || 'Channel active'}</p>
-                      </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
+            {(() => {
+              const activeModalChans = supportChannels.filter((c) => !isSupportChannelArchived(c));
+              return activeModalChans.length === 0 ? (
+                <div className="text-center py-8 text-slate-400 space-y-2 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <MessageSquare className="w-8 h-8 mx-auto text-slate-300" />
+                  <p className="text-xs font-bold text-slate-600">No active support chat channels</p>
+                  <p className="text-[11px] text-slate-400">
+                    Inactive (&gt;3 days) and resolved threads are automatically archived.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
+                  {activeModalChans.map((c) => {
+                    const unread = c.unreadCounts?.['admin'] || 0;
+                    return (
+                      <div
+                        key={c.id}
+                        onClick={() => {
                           setIsSupportChatsModalOpen(false);
                           setSelectedTicketChannelId(c.id);
                         }}
-                        className="px-3 py-1.5 bg-[#0D47A1] text-white font-black text-xs rounded-xl shadow shrink-0 hover:bg-[#1565C0] flex items-center gap-1 active:scale-95 transition-transform"
+                        className="p-3.5 bg-slate-50 hover:bg-[#E3F2FD] border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl cursor-pointer transition-all flex items-center justify-between gap-3 shadow-xs"
                       >
-                        <span>Open Chat</span>
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                        <div className="min-w-0 space-y-1 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-[#0D47A1] truncate">
+                              {c.title || 'Support Chat'}
+                            </span>
+                            {unread > 0 && (
+                              <span className="px-2 py-0.5 bg-rose-600 text-white font-black text-[9px] rounded-full animate-pulse shrink-0">
+                                {unread} NEW
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-600 font-medium truncate">
+                            {c.lastMessage || 'Channel active'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await archiveChatChannel(c.id, true);
+                              toast.info(`Archived "${c.title || 'Support Chat'}"`);
+                            }}
+                            className="p-2 bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 rounded-xl"
+                            title="Archive chat"
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsSupportChatsModalOpen(false);
+                              setSelectedTicketChannelId(c.id);
+                            }}
+                            className="px-3 py-1.5 bg-[#0D47A1] text-white font-black text-xs rounded-xl shadow shrink-0 hover:bg-[#1565C0] flex items-center gap-1 active:scale-95 transition-transform"
+                          >
+                            <span>Open Chat</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
+
+      {/* SLIDE-UP ACCOUNT STATUS FILTER DRAWER */}
+      {showAccountFilterDrawer && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+          onClick={() => setShowAccountFilterDrawer(false)}
+        >
+          <div
+            className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-black text-[#0D47A1]">Filter Accounts by Status</h3>
+                <p className="text-[11px] text-slate-500 font-medium">Select an account status to narrow directory results</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAccountFilterDrawer(false)}
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-black"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              {[
+                { id: 'ALL', label: 'All Account Statuses', desc: 'Show every user, driver, and admin' },
+                { id: 'ACTIVE', label: 'Active / Approved Only', desc: 'Verified accounts in good standing' },
+                { id: 'ONLINE', label: 'Online Drivers Now', desc: 'Drivers currently active on the road' },
+                { id: 'PENDING', label: 'Pending Admin Approval', desc: 'New driver applications awaiting review' },
+                { id: 'SUSPENDED', label: 'Suspended Accounts', desc: 'Temporarily restricted users or drivers' },
+              ].map((opt) => {
+                const active = accountStatusFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setAccountStatusFilter(opt.id);
+                      setShowAccountFilterDrawer(false);
+                    }}
+                    className={`w-full p-3 rounded-2xl border-2 text-left flex items-center justify-between transition-all ${
+                      active
+                        ? 'bg-[#0D47A1] border-[#0D47A1] text-white shadow-md'
+                        : 'bg-[#F8FAFC] border-slate-200 text-[#0D47A1] hover:border-[#0D47A1]'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-xs font-black">{opt.label}</div>
+                      <div className={`text-[10px] font-medium ${active ? 'text-blue-100' : 'text-slate-500'}`}>
+                        {opt.desc}
+                      </div>
+                    </div>
+                    {active && <CheckCircle className="w-4 h-4 text-white shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SLIDE-UP MANAGE ACCOUNT DRAWER (DRIVER / USER / ADMIN) */}
+      {managingAccount && (() => {
+        if (managingAccount.type === 'driver') {
+          const dr = drivers.find((d) => d.uid === managingAccount.id);
+          if (!dr) return null;
+          return (
+            <div
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+              onClick={() => setManagingAccount(null)}
+            >
+              <div
+                className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
+
+                {/* Drawer Header */}
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-12 h-12 bg-[#0D47A1] text-white rounded-2xl flex items-center justify-center font-black text-base uppercase shrink-0 shadow-sm">
+                      {dr.fullName?.charAt(0) || 'D'}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-[#0D47A1] text-white">
+                          DRIVER
+                        </span>
+                        <span
+                          className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${
+                            dr.accountStatus === 'APPROVED'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : dr.accountStatus === 'PENDING'
+                              ? 'bg-amber-100 text-amber-900 border-amber-300'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {dr.accountStatus}
+                        </span>
+                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
+                          {dr.availability || 'OFFLINE'}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-black text-[#0D47A1] truncate mt-0.5">{dr.fullName}</h3>
+                      <p className="text-xs text-slate-500 font-medium truncate">
+                        {dr.phone} · {dr.email}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManagingAccount(null)}
+                    className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-black shrink-0"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Section 1: Operational Zone Assignment */}
+                <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                  <label className="text-[11px] font-black uppercase tracking-wider text-[#0D47A1] block">
+                    Assigned Operational Zone
+                  </label>
+                  <select
+                    value={dr.zoneId || ''}
+                    onChange={(e) => handleUpdateDriverZone(dr.uid, e.target.value)}
+                    className="w-full h-11 px-3 bg-white border-2 border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none cursor-pointer"
+                  >
+                    <option value="">No Specific Zone (All Zones)</option>
+                    {zones.map((zone) => (
+                      <option key={zone.id} value={zone.id}>
+                        {zone.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Section 2: Hardware RFID Access Card & Driver's License */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2.5">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                        RFID Access Card
+                      </span>
+                      <div className="font-mono text-xs font-black text-[#0D47A1] mt-0.5">
+                        {dr.rfidCardUid ? dr.rfidCardUid : 'No RFID Linked'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRfidModalDriver(dr);
+                        setModalRfidInput(latestScannedRfid?.rfidUid || dr.rfidCardUid || '');
+                        setModalSuccessMsg('');
+                      }}
+                      className="w-full h-10 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-xs"
+                    >
+                      <CreditCard className="w-3.5 h-3.5 text-[#90CAF9]" />
+                      <span>{dr.rfidCardUid ? 'Change RFID Card' : 'Link RFID Card'}</span>
+                    </button>
+                  </div>
+
+                  <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2.5">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                        LTO Driver's License
+                      </span>
+                      <div className="font-mono text-xs font-black text-[#0D47A1] mt-0.5">
+                        {dr.driverLicenseNumber || (dr.driverLicenseCardUrl ? 'Card Photo Uploaded' : 'No License Uploaded')}
+                      </div>
+                    </div>
+                    {dr.driverLicenseCardUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => setLicensePreviewUrl(dr.driverLicenseCardUrl || null)}
+                        className="w-full h-10 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-xs"
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span>View License Photo</span>
+                      </button>
+                    ) : (
+                      <div className="h-10 px-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>No Photo Uploaded</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Section 3: Communication & Full Profile */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingAccount(null);
+                      setDirectChatTarget({ id: dr.uid, name: dr.fullName, role: 'driver' });
+                    }}
+                    className="h-11 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Dispatch Chat</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingAccount(null);
+                      setSelectedDriverModal(dr);
+                    }}
+                    className="h-11 px-3 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD] text-[#0D47A1] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Trip History</span>
+                  </button>
+                </div>
+
+                {/* Section 4: Administrative Status & Security Controls */}
+                <div className="pt-2 border-t border-slate-100 space-y-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                    Account Authorization & Moderation
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {dr.accountStatus !== 'APPROVED' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManagingAccount(null);
+                          handleApproveAndOpenRfidModal(dr);
+                        }}
+                        className="flex-1 h-11 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-sm"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        <span>Approve & Link Card</span>
+                      </button>
+                    )}
+
+                    {dr.accountStatus === 'PENDING' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleUpdateDriverStatus(dr.uid, 'REJECTED');
+                          setManagingAccount(null);
+                        }}
+                        className="h-11 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>Reject</span>
+                      </button>
+                    )}
+
+                    {dr.accountStatus === 'APPROVED' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManagingAccount(null);
+                          setSuspendModalData({ type: 'driver', id: dr.uid, name: dr.fullName });
+                        }}
+                        className="flex-1 h-11 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                      >
+                        <Ban className="w-4 h-4 text-amber-700" />
+                        <span>Suspend Driver</span>
+                      </button>
+                    )}
+
+                    {dr.accountStatus === 'SUSPENDED' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleUpdateDriverStatus(dr.uid, 'APPROVED');
+                          setManagingAccount(null);
+                        }}
+                        className="flex-1 h-11 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                      >
+                        <CheckCircle className="w-4 h-4 text-emerald-600" />
+                        <span>Reactivate Driver</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManagingAccount(null);
+                        setDeleteConfirmTarget({
+                          id: dr.uid,
+                          name: dr.fullName,
+                          role: 'driver',
+                          email: dr.email,
+                        });
+                      }}
+                      className="h-11 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        if (managingAccount.type === 'customer') {
+          const cust = customersOnly.find((c) => c.uid === managingAccount.id);
+          if (!cust) return null;
+          const customerRides = allBookings.filter((b) => b.customerId === cust.uid);
+          const completedCount = customerRides.filter((b) => b.status === 'COMPLETED').length;
+
+          return (
+            <div
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+              onClick={() => setManagingAccount(null)}
+            >
+              <div
+                className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
+
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-12 h-12 bg-[#0D47A1] text-white rounded-2xl flex items-center justify-center font-black text-base uppercase shrink-0">
+                      {cust.fullName?.charAt(0) || 'U'}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-[#E3F2FD] text-[#0D47A1]">
+                          PASSENGER USER
+                        </span>
+                        <span
+                          className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md border ${
+                            cust.accountStatus === 'SUSPENDED'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {cust.accountStatus || 'ACTIVE'}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-black text-[#0D47A1] truncate mt-0.5">{cust.fullName}</h3>
+                      <p className="text-xs text-slate-500 font-medium truncate">
+                        {cust.phone} · {cust.email}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setManagingAccount(null)}
+                    className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-black shrink-0"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 bg-[#F8FAFC] p-3.5 rounded-2xl border border-slate-200 text-xs">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Completed Trips</span>
+                    <span className="text-base font-black text-[#0D47A1] font-mono tabular-nums">{completedCount}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase block">Joined Date</span>
+                    <span className="text-xs font-bold text-[#0D47A1]">{formatDate(cust.createdAt)}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingAccount(null);
+                      setDirectChatTarget({ id: cust.uid, name: cust.fullName, role: 'customer' });
+                    }}
+                    className="h-11 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Support Chat</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingAccount(null);
+                      setSelectedCustomer(cust);
+                    }}
+                    className="h-11 px-3 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD] text-[#0D47A1] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Ride History</span>
+                  </button>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
+                  {cust.accountStatus === 'SUSPENDED' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleUpdateCustomerStatus(cust.uid, 'APPROVED');
+                        setManagingAccount(null);
+                      }}
+                      className="flex-1 h-11 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                    >
+                      <CheckCircle className="w-4 h-4 text-emerald-600" />
+                      <span>Reactivate User</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManagingAccount(null);
+                        setSuspendModalData({ type: 'customer', id: cust.uid, name: cust.fullName });
+                      }}
+                      className="flex-1 h-11 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                    >
+                      <Ban className="w-4 h-4 text-amber-700" />
+                      <span>Suspend User</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingAccount(null);
+                      setDeleteConfirmTarget({
+                        id: cust.uid,
+                        name: cust.fullName,
+                        role: 'customer',
+                        email: cust.email,
+                      });
+                    }}
+                    className="h-11 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        const admin = adminsOnly.find((a) => a.uid === managingAccount.id);
+        if (!admin) return null;
+        const isSelf =
+          admin.uid === currentUser?.uid ||
+          (admin.email && currentUser?.email && admin.email.toLowerCase() === currentUser.email.toLowerCase());
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+            onClick={() => setManagingAccount(null)}
+          >
+            <div
+              className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
+
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 bg-[#0D47A1] text-white rounded-2xl flex items-center justify-center font-black shrink-0">
+                    <ShieldCheck className="w-6 h-6 text-amber-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-[#0D47A1] text-white">
+                      ADMINISTRATOR
+                    </span>
+                    <h3 className="text-base font-black text-[#0D47A1] truncate mt-0.5">{admin.fullName}</h3>
+                    <p className="text-xs text-slate-500 font-medium truncate">
+                      {admin.username ? `@${admin.username} · ` : ''}{admin.email}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setManagingAccount(null)}
+                  className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-black shrink-0"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManagingAccount(null);
+                    setActiveTab('settings');
+                  }}
+                  className="flex-1 h-11 px-4 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                >
+                  <UserCog className="w-4 h-4" />
+                  <span>Open Admin Settings</span>
+                </button>
+
+                {!isSelf && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingAccount(null);
+                      setDeleteConfirmTarget({
+                        id: admin.uid,
+                        name: admin.fullName,
+                        role: 'admin',
+                        email: admin.email,
+                      });
+                    }}
+                    className="h-11 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Delete</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* SLIDE-UP MANAGE INCIDENT TICKET DRAWER */}
+      {managingTicketId && (() => {
+        const ticket = incidentTickets.find((t) => t.id === managingTicketId);
+        if (!ticket) return null;
+        const catInfo = INCIDENT_CATEGORIES[ticket.category] || INCIDENT_CATEGORIES.other;
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+            onClick={() => setManagingTicketId(null)}
+          >
+            <div
+              className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
+
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-mono font-black bg-[#0D47A1] text-white px-2.5 py-0.5 rounded-lg">
+                      #{ticket.ticketNumber}
+                    </span>
+                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg uppercase ${catInfo.color}`}>
+                      {catInfo.icon} {catInfo.label}
+                    </span>
+                    <span
+                      className={`text-[10px] font-black px-2 py-0.5 rounded-md uppercase ${
+                        ticket.priority === 'emergency'
+                          ? 'bg-rose-600 text-white'
+                          : ticket.priority === 'high'
+                          ? 'bg-orange-100 text-orange-800'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {ticket.priority} Priority
+                    </span>
+                  </div>
+                  <h3 className="text-base font-black text-[#0D47A1] leading-snug">{ticket.subject}</h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Reporter: <strong className="text-[#0D47A1]">{ticket.reporterName}</strong> ({ticket.reporterRole}) ·{' '}
+                    {new Date(ticket.createdAt).toLocaleString()}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setManagingTicketId(null)}
+                  className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-black shrink-0"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Ticket Description */}
+              <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-700 font-semibold leading-relaxed whitespace-pre-line">
+                {ticket.description}
+              </div>
+
+              {/* Status Selector */}
+              <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
+                <label className="text-[10px] font-black uppercase tracking-wider text-[#0D47A1] block">
+                  Ticket Investigation Status
+                </label>
+                <select
+                  value={ticket.status}
+                  onChange={(e) => {
+                    const newStatus = e.target.value as any;
+                    updateTicketStatus(ticket.id, newStatus);
+                    toast.info(`Ticket #${ticket.ticketNumber} updated to ${newStatus.toUpperCase().replace('_', ' ')}.`);
+                  }}
+                  className="w-full h-11 bg-white border-2 border-[#0D47A1] text-[#0D47A1] font-black text-xs rounded-xl px-3 focus:outline-none"
+                >
+                  <option value="open">OPEN</option>
+                  <option value="in_progress">IN PROGRESS</option>
+                  <option value="resolved">RESOLVED</option>
+                  <option value="dismissed">DISMISSED</option>
+                  <option value="closed">CLOSED</option>
+                </select>
+              </div>
+
+              {/* Tagged Trip Audit Record */}
+              {ticket.tripSnapshot && (
+                <div className="bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-2xl p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider bg-[#0D47A1] text-white px-2 py-0.5 rounded-md flex items-center gap-1">
+                      <Bike className="w-3 h-3" />
+                      <span>Tagged Trip Audit Record</span>
+                    </span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md uppercase bg-white text-[#0D47A1]">
+                      {ticket.tripSnapshot.status || 'Trip Record'}
+                    </span>
+                  </div>
+                  <div className="font-bold text-[#0D47A1]">
+                    {ticket.tripSnapshot.pickupAddress || 'Pickup Station'} ➔{' '}
+                    {ticket.tripSnapshot.destinationAddress || 'Drop-off Station'}
+                  </div>
+                  <div className="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5 font-medium">
+                    {ticket.tripSnapshot.driverName && (
+                      <span>Driver: <strong className="text-slate-800">{ticket.tripSnapshot.driverName}</strong></span>
+                    )}
+                    {ticket.tripSnapshot.customerName && (
+                      <span>Passenger: <strong className="text-slate-800">{ticket.tripSnapshot.customerName}</strong></span>
+                    )}
+                    {ticket.tripSnapshot.driverVehicleInfo && (
+                      <span>Vehicle: <strong className="text-slate-800">{ticket.tripSnapshot.driverVehicleInfo}</strong></span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Admin Notes */}
+              {ticket.adminNotes && (
+                <div className="bg-blue-50 border border-[#0D47A1]/20 rounded-2xl p-3 text-xs text-[#0D47A1]">
+                  <span className="font-black block text-[10px] uppercase tracking-wider mb-0.5 text-[#0D47A1]/70">
+                    Resolution / Investigation Note:
+                  </span>
+                  <p className="font-semibold">{ticket.adminNotes}</p>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                {ticket.status === 'resolved' || ticket.status === 'closed' || ticket.status === 'dismissed' ? (
+                  <div className="h-11 px-3 bg-slate-100 text-slate-500 border border-slate-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 select-none">
+                    <span>🔒 Chat Session Ended (Resolved)</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setManagingTicketId(null);
+                      if (ticket.channelId) {
+                        setSelectedTicketChannelId(ticket.channelId);
+                      } else {
+                        const ctype = ticket.reporterRole === 'driver' ? 'driver_admin' : 'user_admin';
+                        const cid = await getOrCreateChannel(
+                          ctype,
+                          { id: 'admin', name: 'Platform Administrator', role: 'admin' },
+                          { id: ticket.reporterId, name: ticket.reporterName, role: (ticket.reporterRole as any) || 'customer' },
+                          undefined,
+                          `Investigation: ${ticket.reporterName}`,
+                          `Ticket #${ticket.ticketNumber} - ${ticket.subject}`
+                        );
+                        setSelectedTicketChannelId(cid);
+                      }
+                    }}
+                    className="h-11 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-sm"
+                  >
+                    <MessageSquare className="w-4 h-4 text-[#90CAF9]" />
+                    <span>Chat with Reporter</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManagingTicketId(null);
+                    setAdminWarningModal({ ticket, reason: '' });
+                  }}
+                  className="h-11 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5"
+                >
+                  <AlertOctagon className="w-4 h-4 text-amber-600" />
+                  <span>Issue Warning</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManagingTicketId(null);
+                    setSuspendModalData({
+                      type: ticket.reporterRole === 'driver' ? 'driver' : 'customer',
+                      id: ticket.reporterId,
+                      name: ticket.reporterName,
+                    });
+                  }}
+                  className="h-11 px-3 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5"
+                >
+                  <Ban className="w-4 h-4 text-rose-600" />
+                  <span>Suspend {ticket.reporterRole === 'driver' ? 'Driver' : 'User'}</span>
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingTicketId(null);
+                      setAdminResolutionModal({
+                        ticket,
+                        status: 'dismissed',
+                        note: ticket.adminNotes || '',
+                      });
+                    }}
+                    className="h-11 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black flex items-center justify-center gap-1"
+                  >
+                    <XCircle className="w-4 h-4 text-slate-500" />
+                    <span>Dismiss</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManagingTicketId(null);
+                      setAdminResolutionModal({
+                        ticket,
+                        status: 'resolved',
+                        note: ticket.adminNotes || '',
+                      });
+                    }}
+                    className="h-11 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1 shadow-xs"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>Resolve</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Comprehensive Administrator Tutorial, Backtracking Masterclass & Cheat Sheet */}
       <AdminTutorialModal

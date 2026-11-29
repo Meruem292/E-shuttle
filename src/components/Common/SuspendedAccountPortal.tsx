@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { ShieldAlert, MessageSquare, LogOut, Clock, Send, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { createIncidentTicket } from '../../services/ticketService';
+import {
+  createIncidentTicket,
+  getOrCreateTicketChatChannel,
+  subscribeToTickets,
+  IncidentTicket,
+} from '../../services/ticketService';
 import { getOrCreateChannel } from '../../services/chatService';
 import { ChatDrawer } from './ChatDrawer';
 
@@ -21,6 +26,31 @@ export const SuspendedAccountPortal: React.FC<SuspendedAccountPortalProps> = ({ 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null);
   const [openingChat, setOpeningChat] = useState(false);
+  const [userTickets, setUserTickets] = useState<IncidentTicket[]>([]);
+
+  const reporterId = profile?.uid || currentUser?.uid || 'user';
+  const reporterRole = role === 'driver' ? 'driver' : 'customer';
+
+  useEffect(() => {
+    if (!reporterId) return;
+    const unsub = subscribeToTickets(reporterId, reporterRole, (list) => {
+      setUserTickets(list);
+    });
+    return () => unsub();
+  }, [reporterId, reporterRole]);
+
+  const appealTickets = userTickets.filter(
+    (t) => t.subject?.includes('Suspension Appeal') || t.description?.includes('[SUSPENSION APPEAL]')
+  );
+  const hasActiveAppeal = appealTickets.some(
+    (t) => t.status === 'open' || t.status === 'in_progress'
+  );
+  const hasEndedAppealOnly =
+    appealTickets.length > 0 &&
+    !hasActiveAppeal &&
+    appealTickets.every(
+      (t) => t.status === 'resolved' || t.status === 'closed' || t.status === 'dismissed'
+    );
 
   const suspendedUntil = profile?.suspendedUntil;
   const isPermanent = !suspendedUntil || suspendedUntil === 0;
@@ -35,11 +65,9 @@ export const SuspendedAccountPortal: React.FC<SuspendedAccountPortalProps> = ({ 
 
     setSubmittingAppeal(true);
     try {
-      const reporterId = profile?.uid || currentUser?.uid || 'user';
       const reporterName = profile?.fullName || 'User';
-      const reporterRole = role === 'driver' ? 'driver' : 'customer';
 
-      await createIncidentTicket({
+      const created = await createIncidentTicket({
         reporterId,
         reporterName,
         reporterRole,
@@ -48,6 +76,8 @@ export const SuspendedAccountPortal: React.FC<SuspendedAccountPortalProps> = ({ 
         subject: 'Account Suspension Appeal & Investigation Request',
         description: `[SUSPENSION APPEAL]\nReason / Explanation from user:\n${appealReason.trim()}`,
       });
+
+      await getOrCreateTicketChatChannel(created);
 
       setAppealSubmitted(true);
       toast.success('Your appeal has been successfully submitted to Platform Administration.');
@@ -61,11 +91,13 @@ export const SuspendedAccountPortal: React.FC<SuspendedAccountPortalProps> = ({ 
   };
 
   const handleOpenChat = async () => {
+    if (hasEndedAppealOnly) {
+      toast.info('Previous appeal investigation session has ended. Submit a new appeal to reopen chat.');
+      return;
+    }
     setOpeningChat(true);
     try {
-      const reporterId = profile?.uid || currentUser?.uid || 'user';
       const reporterName = profile?.fullName || 'User';
-      const reporterRole = role === 'driver' ? 'driver' : 'customer';
       const ctype = reporterRole === 'driver' ? 'driver_admin' : 'user_admin';
 
       const channelId = await getOrCreateChannel(
@@ -122,15 +154,21 @@ export const SuspendedAccountPortal: React.FC<SuspendedAccountPortalProps> = ({ 
           {/* Investigation Chat & Appeal Actions */}
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={handleOpenChat}
-                disabled={openingChat}
-                className="w-full py-3 px-4 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all disabled:opacity-60"
-              >
-                <MessageSquare className="w-4 h-4 text-[#90CAF9]" />
-                <span>{openingChat ? 'Connecting Chat...' : 'Chat with Admin (Investigation)'}</span>
-              </button>
+              {hasEndedAppealOnly ? (
+                <div className="w-full py-3 px-4 bg-slate-800 border border-slate-700 text-slate-400 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 select-none">
+                  <span>🔒 Investigation Session Ended</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenChat}
+                  disabled={openingChat}
+                  className="w-full py-3 px-4 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all disabled:opacity-60"
+                >
+                  <MessageSquare className="w-4 h-4 text-[#90CAF9]" />
+                  <span>{openingChat ? 'Connecting Chat...' : 'Chat with Admin (Investigation)'}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={logout}

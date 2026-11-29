@@ -131,8 +131,11 @@ export const DriverRides: React.FC = () => {
                     <div className="text-xs font-bold text-[#0D47A1]">{ride.customerName || 'User'}</div>
                     <div className="text-[10px] text-slate-500 font-medium">{ride.distanceKm} km trip</div>
                   </div>
-                  <div className="text-right">
-                    <span className="inline-block text-[10px] font-extrabold text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase mr-1">
+                  <div className="text-right flex items-center gap-1 flex-wrap justify-end">
+                    <span className="inline-block text-[10px] font-extrabold text-white bg-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
+                      👥 {ride.passengerCount || 1} Pax
+                    </span>
+                    <span className="inline-block text-[10px] font-extrabold text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
                       Free Shuttle
                     </span>
                     <span
@@ -157,12 +160,6 @@ export const DriverRides: React.FC = () => {
                     <span className="truncate font-medium">{ride.destination?.address}</span>
                   </div>
                 </div>
-
-                {ride.rating && (
-                  <div className="text-xs text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2.5 py-1 rounded-xl w-fit font-bold">
-                    <span>⭐ {ride.rating}.0 User Rating</span>
-                  </div>
-                )}
 
                 {/* Incident Report Action or Status Badge */}
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">

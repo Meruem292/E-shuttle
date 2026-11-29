@@ -31,6 +31,7 @@ import {
   getOrCreateChannel,
   markChannelAsRead,
   deduplicateMessages,
+  endChatChannelSession,
 } from '../../services/chatService';
 import {
   IncidentTicket,
@@ -76,6 +77,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
   const [inputText, setInputText] = useState<string>('');
   const [sending, setSending] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [linkedTickets, setLinkedTickets] = useState<IncidentTicket[]>([]);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -110,6 +112,15 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
     return () => {
       unsubChannels();
     };
+  }, [currentUserId, currentUserRole, isOpen]);
+
+  // 2.5 Subscribe to Tickets to detect when an incident report or appeal is resolved
+  useEffect(() => {
+    if (!currentUserId || !isOpen) return;
+    const unsubTickets = subscribeToTickets(currentUserId, currentUserRole, (tList) => {
+      setLinkedTickets(tList);
+    });
+    return () => unsubTickets();
   }, [currentUserId, currentUserRole, isOpen]);
 
   // 3. Subscribe to Active Channel Messages & Mark Read
@@ -172,13 +183,55 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
     return () => unsub();
   }, [activeChannel?.bookingId]);
 
+  // Determine if a support / investigation chat session has ended because the report or appeal was resolved
+  const isSupportSessionEnded = React.useMemo(() => {
+    if (!activeChannelId) return false;
+    if (activeChannel?.sessionStatus === 'ended') return true;
+
+    const isSupportChan =
+      activeChannel?.channelType === 'user_admin' ||
+      activeChannel?.channelType === 'driver_admin' ||
+      activeChannelId.startsWith('ua_') ||
+      activeChannelId.startsWith('da_');
+
+    if (!isSupportChan) return false;
+
+    const cleanMsgs = deduplicateMessages(messages);
+    const lastMsg = cleanMsgs[cleanMsgs.length - 1];
+    if (lastMsg && lastMsg.text.includes('🔒 [SESSION ENDED]')) {
+      return true;
+    }
+
+    // Check tickets matching this channel or participant
+    const participantUid = activeChannelId.replace(/^ua_|^da_/, '');
+    const channelTickets = linkedTickets.filter(
+      (t) => t.channelId === activeChannelId || (participantUid && t.reporterId === participantUid)
+    );
+
+    if (channelTickets.length > 0) {
+      const hasAnyActive = channelTickets.some(
+        (t) => t.status === 'open' || t.status === 'in_progress'
+      );
+      const hasAnyResolved = channelTickets.some(
+        (t) => t.status === 'resolved' || t.status === 'closed' || t.status === 'dismissed'
+      );
+      if (!hasAnyActive && hasAnyResolved) {
+        return true;
+      }
+    }
+
+    return false;
+  }, [activeChannelId, activeChannel, messages, linkedTickets]);
+
+  const isChatLocked = isRideCompleted || isSupportSessionEnded;
+
   // Handle Send Message
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
     }
-    if (!inputText.trim() || !activeChannelId || sending || isRideCompleted) return;
+    if (!inputText.trim() || !activeChannelId || sending || isChatLocked) return;
 
     const textToSend = inputText.trim();
     setInputText('');
@@ -199,13 +252,6 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
     }
   };
 
-  // Quick suggestion chips based on user role
-  const quickChips =
-    currentUserRole === 'driver'
-      ? ['On my way to pickup station', 'Arrived at pickup location', 'Traffic delay ahead', 'Please come to the stop']
-      : currentUserRole === 'customer'
-      ? ["Where is my shuttle?", "I'm waiting at the station", 'Can you wait 2 mins?', 'Thank you!']
-      : ['Please stand by', 'Checking shuttle location now', 'Updated ride status'];
 
   // Filter channels
   const filteredChannels = channels.filter((c) => {
@@ -283,14 +329,48 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 hover:bg-white/20 rounded-xl transition-colors text-white shrink-0"
-              title="Close chat drawer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {activeChannelId &&
+                currentUserRole === 'admin' &&
+                !isChatLocked &&
+                (activeChannel?.channelType === 'user_admin' ||
+                  activeChannel?.channelType === 'driver_admin' ||
+                  activeChannelId.startsWith('ua_') ||
+                  activeChannelId.startsWith('da_')) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!activeChannelId) return;
+                      try {
+                        await sendChatMessage(
+                          activeChannelId,
+                          'admin',
+                          'E-Shuttle Admin Support',
+                          'admin',
+                          '🔒 [SESSION ENDED] This support / investigation chat session has been ended by the administrator.'
+                        );
+                      } catch {}
+                      await endChatChannelSession(
+                        activeChannelId,
+                        '🔒 Session Ended by Administrator'
+                      );
+                    }}
+                    className="px-2.5 py-1 bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black uppercase tracking-wider rounded-xl shadow-xs transition-all active:scale-95 whitespace-nowrap"
+                    title="End this support/investigation chat session"
+                  >
+                    End Session
+                  </button>
+                )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-1.5 hover:bg-white/20 rounded-xl transition-colors text-white shrink-0"
+                title="Close chat drawer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Dedicated Admin Support Ticket Notice Banner */}
@@ -337,10 +417,17 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>Trip Dropped Off / Completed — Chatting with driver is now unavailable.</span>
                   </div>
+                ) : isSupportSessionEnded ? (
+                  <div className="bg-slate-100 border-2 border-slate-300 rounded-2xl p-3 text-center text-xs font-black text-slate-700 flex items-center justify-center gap-2 shadow-sm animate-in fade-in">
+                    <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      🔒 Session Ended — This report or suspension appeal has been resolved. Chatting is no longer available.
+                    </span>
+                  </div>
                 ) : (
                   <div className="bg-[#E3F2FD] border border-[#0D47A1]/20 rounded-2xl p-2.5 text-center text-[10px] font-bold text-[#0D47A1] flex items-center justify-center gap-1.5 shadow-sm">
                     <Sparkles className="w-3.5 h-3.5 text-[#0D47A1]" />
-                    <span>Active Ride Messaging & Coordination Channel</span>
+                    <span>Active Messaging & Coordination Channel</span>
                   </div>
                 )}
 
@@ -366,11 +453,11 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
                         {/* Sender Info Label */}
                         <div className="flex items-center gap-1 text-[9px] font-extrabold text-slate-500 px-1">
                           {isAdmin ? (
-                            <span className="bg-[#0D47A1] text-white px-1.5 py-0.2 rounded font-black flex items-center gap-0.5">
+                            <span className="bg-[#0D47A1] text-white px-1.5 py-0.5 rounded font-black flex items-center gap-0.5">
                               <Shield className="w-2.5 h-2.5" /> ADMIN
                             </span>
                           ) : isDriver ? (
-                            <span className="bg-emerald-700 text-white px-1.5 py-0.2 rounded font-black flex items-center gap-0.5">
+                            <span className="bg-emerald-700 text-white px-1.5 py-0.5 rounded font-black flex items-center gap-0.5">
                               <Bike className="w-2.5 h-2.5" /> DRIVER
                             </span>
                           ) : (
@@ -404,22 +491,6 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Quick Suggestion Chips (Only if ride is active) */}
-              {!isRideCompleted && (
-                <div className="bg-white border-t border-slate-200 px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                  {quickChips.map((chip, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setInputText(chip)}
-                      className="px-2.5 py-1 bg-[#E3F2FD] hover:bg-[#0D47A1] hover:text-white text-[#0D47A1] border border-[#0D47A1]/30 rounded-full text-[10px] font-bold shrink-0 transition-colors"
-                    >
-                      {chip}
-                    </button>
-                  ))}
-                </div>
-              )}
-
               {/* Message Input Bar */}
               <form
                 onSubmit={handleSendMessage}
@@ -427,15 +498,21 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
               >
                 <input
                   type="text"
-                  disabled={isRideCompleted}
-                  placeholder={isRideCompleted ? "Trip completed — chat unavailable" : "Type your message..."}
+                  disabled={isChatLocked}
+                  placeholder={
+                    isRideCompleted
+                      ? 'Trip completed — chat unavailable'
+                      : isSupportSessionEnded
+                      ? '🔒 Session ended — report resolved'
+                      : 'Type your message...'
+                  }
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   className="flex-1 bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-2xl px-3.5 py-2 text-xs font-bold text-[#0D47A1] focus:outline-none focus:bg-white disabled:opacity-50 disabled:bg-slate-100"
                 />
                 <button
                   type="submit"
-                  disabled={!inputText.trim() || sending || isRideCompleted}
+                  disabled={!inputText.trim() || sending || isChatLocked}
                   className="bg-[#0D47A1] hover:bg-[#1565C0] text-white p-2.5 rounded-2xl shadow-md disabled:opacity-40 transition-transform active:scale-95 shrink-0"
                 >
                   <Send className="w-4 h-4" />

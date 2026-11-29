@@ -75,6 +75,8 @@ export interface DriverProfile {
   disconnectNotice?: string | null; // Alert message when driver is automatically logged out/disconnected by a new RFID tap
   currentLocation?: LocationPoint;
   activeBookingId?: string | null;
+  activeBookingIds?: string[]; // Up to 3 concurrent pooled booking IDs
+  activePassengerCount?: number; // Current total occupied seats (0..3)
   rating?: number;
   totalRides?: number;
   createdAt: any;
@@ -109,6 +111,7 @@ export interface Booking {
   customerId: string;
   customerName: string;
   customerPhone?: string;
+  passengerCount?: number; // Number of riders in this booking request (1..3, default 1)
   driverId?: string | null;
   driverName?: string | null;
   driverPhone?: string | null;
@@ -135,6 +138,7 @@ export interface RideHistoryItem {
   bookingId: string;
   customerId: string;
   customerName?: string;
+  passengerCount?: number; // Number of passengers on this completed ride (1..3)
   driverId: string;
   driverName?: string;
   driverVehicleInfo?: string;

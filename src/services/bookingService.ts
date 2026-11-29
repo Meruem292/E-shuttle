@@ -28,6 +28,9 @@ import { calculateDistanceKm } from '../constants/fare';
 import { checkLocationWithinStationArea, getShuttleStations } from './stationService';
 import { logActivity } from './activityLogService';
 
+export const MAX_SHUTTLE_PASSENGERS = 3;
+export const MAX_POOLED_BOOKINGS = 3;
+
 // 1. Create new booking (with active booking and station proximity validation for pickup & drop-off)
 export async function createBooking(
   customerId: string,
@@ -39,8 +42,13 @@ export async function createBooking(
   estimatedDurationMinutes: number,
   estimatedFare: number,
   zoneId?: string | null,
-  zoneName?: string | null
+  zoneName?: string | null,
+  passengerCount: number = 1
 ): Promise<string> {
+  const safePassengerCount = Math.min(
+    MAX_SHUTTLE_PASSENGERS,
+    Math.max(1, Math.round(Number(passengerCount) || 1))
+  );
   // 0. Check User Account Suspension Status
   try {
     const userSnap = await getDoc(doc(db, 'users', customerId));
@@ -128,6 +136,7 @@ export async function createBooking(
     customerId,
     customerName,
     customerPhone: customerPhone || 'N/A',
+    passengerCount: safePassengerCount,
     driverId: null,
     driverName: null,
     driverPhone: null,
@@ -152,13 +161,14 @@ export async function createBooking(
     entityType: 'RIDE',
     entityId: docRef.id,
     entityName: `Ride #${docRef.id.slice(-6).toUpperCase()}`,
-    summary: `User "${customerName}" requested ride from "${pickup.address}" to "${destination.address}" (Fare: ₱${estimatedFare})`,
+    summary: `User "${customerName}" requested ride (${safePassengerCount} pax) from "${pickup.address}" to "${destination.address}"`,
     details: {
-      summary: `Booking created: ${distanceKm} km, ~${estimatedDurationMinutes} mins`,
+      summary: `Booking created: ${safePassengerCount} passenger(s), ${distanceKm} km, ~${estimatedDurationMinutes} mins`,
       after: {
         bookingId: docRef.id,
         customerId,
         customerName,
+        passengerCount: safePassengerCount,
         pickup: pickup.address,
         destination: destination.address,
         distanceKm,
@@ -173,14 +183,32 @@ export async function createBooking(
   return docRef.id;
 }
 
-// 2. ATOMIC TRANSACTION: Driver accepts booking
-// Guarantees two drivers NEVER get the same booking
+// 2. ATOMIC TRANSACTION: Driver accepts booking (Supports Pooling up to 3 passengers across up to 3 bookings)
+// Guarantees two drivers NEVER get the same booking and shuttle capacity (3 seats / 3 bookings) is never exceeded
 export async function acceptBookingAtomic(
   bookingId: string,
   driver: DriverProfile
 ): Promise<void> {
   const bookingRef = doc(db, 'bookings', bookingId);
   const driverRef = doc(db, 'drivers', driver.uid);
+
+  const activeStatuses: BookingStatus[] = [
+    'DRIVER_ASSIGNED',
+    'DRIVER_ARRIVING',
+    'DRIVER_ARRIVED',
+    'RIDE_STARTED',
+  ];
+
+  // Query driver's current active bookings so we can lock and verify them inside the transaction
+  const activeQuery = query(
+    collection(db, 'bookings'),
+    where('driverId', '==', driver.uid),
+    where('status', 'in', activeStatuses)
+  );
+  const existingActiveQuerySnap = await getDocs(activeQuery);
+  const existingActiveRefs = existingActiveQuerySnap.docs
+    .filter((d) => d.id !== bookingId)
+    .map((d) => doc(db, 'bookings', d.id));
 
   await runTransaction(db, async (transaction) => {
     const bookingDoc = await transaction.get(bookingRef);
@@ -212,14 +240,46 @@ export async function acceptBookingAtomic(
     if (driverData.accountStatus !== 'APPROVED') {
       throw new Error('Your driver account is not approved.');
     }
-    if (driverData.availability === 'BUSY') {
-      throw new Error('You already have an active ride.');
-    }
     if (driverData.availability === 'OFFLINE') {
       throw new Error('You must be ONLINE and on duty to accept bookings.');
     }
     if (!driverData.activeEbikeId) {
       throw new Error('Device Pairing Required: You must be paired to an active E-Shuttle hardware unit (via RFID tap) to accept ride requests.');
+    }
+
+    // Read all existing active bookings transactionally to calculate real-time pooled seat occupancy
+    const activeSnaps = await Promise.all(
+      existingActiveRefs.map((ref) => transaction.get(ref))
+    );
+    const verifiedActiveDocs = activeSnaps.filter(
+      (snap) => snap.exists() && activeStatuses.includes(snap.data()?.status)
+    );
+
+    const currentActiveBookingsCount = verifiedActiveDocs.length;
+    const currentOccupiedSeats = verifiedActiveDocs.reduce(
+      (sum, snap) => sum + Math.min(MAX_SHUTTLE_PASSENGERS, Math.max(1, Number(snap.data()?.passengerCount) || 1)),
+      0
+    );
+    const requestedPassengers = Math.min(
+      MAX_SHUTTLE_PASSENGERS,
+      Math.max(1, Number(bookingData.passengerCount) || 1)
+    );
+
+    if (currentActiveBookingsCount >= MAX_POOLED_BOOKINGS) {
+      throw new Error(
+        `Shuttle Pooling Limit Reached: You already have the maximum of ${MAX_POOLED_BOOKINGS} concurrent bookings active.`
+      );
+    }
+
+    if (currentOccupiedSeats + requestedPassengers > MAX_SHUTTLE_PASSENGERS) {
+      const remainingSeats = Math.max(0, MAX_SHUTTLE_PASSENGERS - currentOccupiedSeats);
+      throw new Error(
+        remainingSeats === 0
+          ? `Shuttle Full: All ${MAX_SHUTTLE_PASSENGERS} passenger seats are currently occupied.`
+          : `Insufficient Seats for Pooling: Your shuttle has ${remainingSeats} seat${
+              remainingSeats > 1 ? 's' : ''
+            } remaining, but this request is for ${requestedPassengers} passengers.`
+      );
     }
 
     // Zone Designation Enforcement
@@ -245,10 +305,18 @@ export async function acceptBookingAtomic(
       acceptedAt: serverTimestamp(),
     });
 
-    // Mark driver as BUSY
+    const newOccupiedSeats = currentOccupiedSeats + requestedPassengers;
+    const newActiveBookingIds = [...verifiedActiveDocs.map((s) => s.id), bookingId];
+    const isShuttleFull =
+      newOccupiedSeats >= MAX_SHUTTLE_PASSENGERS ||
+      newActiveBookingIds.length >= MAX_POOLED_BOOKINGS;
+
+    // Keep driver ONLINE while seats remain available for pooling; mark BUSY when all 3 seats / 3 bookings are full
     transaction.update(driverRef, {
-      availability: 'BUSY',
-      activeBookingId: bookingId,
+      availability: isShuttleFull ? 'BUSY' : 'ONLINE',
+      activeBookingId: newActiveBookingIds[0] || bookingId,
+      activeBookingIds: newActiveBookingIds,
+      activePassengerCount: newOccupiedSeats,
       updatedAt: serverTimestamp(),
     });
   });
@@ -318,7 +386,7 @@ export async function updateBookingStatus(
     severity: newStatus === 'COMPLETED' ? 'success' : newStatus === 'CANCELLED' ? 'danger' : 'info',
   }).catch(() => {});
 
-  // Handle completion or cancellation driver state cleanup
+  // Handle completion or cancellation driver state cleanup (recalculate remaining pooled seats)
   if (newStatus === 'COMPLETED' || newStatus === 'CANCELLED') {
     const bookingSnap = await getDoc(bookingRef);
     if (bookingSnap.exists()) {
@@ -326,10 +394,34 @@ export async function updateBookingStatus(
       const assignedDriverId = driverId || bData.driverId;
 
       if (assignedDriverId) {
+        const activeStatuses: BookingStatus[] = [
+          'DRIVER_ASSIGNED',
+          'DRIVER_ARRIVING',
+          'DRIVER_ARRIVED',
+          'RIDE_STARTED',
+        ];
+        const remainingQuery = query(
+          collection(db, 'bookings'),
+          where('driverId', '==', assignedDriverId),
+          where('status', 'in', activeStatuses)
+        );
+        const remainingSnap = await getDocs(remainingQuery);
+        const remainingDocs = remainingSnap.docs.filter((d) => d.id !== bookingId);
+        const remainingIds = remainingDocs.map((d) => d.id);
+        const remainingSeats = remainingDocs.reduce(
+          (sum, d) =>
+            sum + Math.min(MAX_SHUTTLE_PASSENGERS, Math.max(1, Number(d.data()?.passengerCount) || 1)),
+          0
+        );
+        const stillFull =
+          remainingSeats >= MAX_SHUTTLE_PASSENGERS || remainingIds.length >= MAX_POOLED_BOOKINGS;
+
         const driverRef = doc(db, 'drivers', assignedDriverId);
         await updateDoc(driverRef, {
-          availability: 'ONLINE',
-          activeBookingId: null,
+          availability: stillFull ? 'BUSY' : 'ONLINE',
+          activeBookingId: remainingIds[0] || null,
+          activeBookingIds: remainingIds,
+          activePassengerCount: remainingSeats,
           updatedAt: now,
         });
       }
@@ -340,6 +432,7 @@ export async function updateBookingStatus(
           bookingId,
           customerId: bData.customerId,
           customerName: bData.customerName,
+          passengerCount: Math.min(MAX_SHUTTLE_PASSENGERS, Math.max(1, Number(bData.passengerCount) || 1)),
           driverId: assignedDriverId,
           driverName: bData.driverName,
           driverVehicleInfo: bData.driverVehicleInfo,
@@ -357,11 +450,22 @@ export async function updateBookingStatus(
   }
 }
 
-// 4. Update live driver location
+// 3b. Batch update multiple pooled bookings sharing a pickup or drop-off station
+export async function updateMultipleBookingsStatus(
+  bookingIds: string[],
+  newStatus: BookingStatus,
+  driverId?: string
+): Promise<void> {
+  for (const id of bookingIds) {
+    await updateBookingStatus(id, newStatus, driverId);
+  }
+}
+
+// 4. Update live driver location (mirrors across all active pooled bookings)
 export async function updateDriverLocation(
   driverId: string,
   location: LocationPoint,
-  activeBookingId?: string | null
+  activeBookingIdOrIds?: string | string[] | null
 ): Promise<void> {
   const driverRef = doc(db, 'drivers', driverId);
   const updatedLocation = {
@@ -374,12 +478,19 @@ export async function updateDriverLocation(
     updatedAt: serverTimestamp(),
   });
 
-  // If driver has active booking, also mirror current location to booking for real-time tracking
-  if (activeBookingId) {
-    const bookingRef = doc(db, 'bookings', activeBookingId);
+  // Mirror current location to all active pooled bookings for real-time tracking
+  const ids = Array.isArray(activeBookingIdOrIds)
+    ? activeBookingIdOrIds
+    : activeBookingIdOrIds
+    ? [activeBookingIdOrIds]
+    : [];
+
+  for (const bId of ids) {
+    if (!bId) continue;
+    const bookingRef = doc(db, 'bookings', bId);
     await updateDoc(bookingRef, {
       driverLocation: updatedLocation,
-    });
+    }).catch(() => {});
   }
 }
 
@@ -545,10 +656,20 @@ export function listenToNearbySearchingBookings(
   );
 }
 
-// Listen to driver active booking
+// Listen to driver active booking (single primary booking for legacy callers)
 export function listenToDriverActiveBooking(
   driverId: string,
   callback: (booking: Booking | null) => void
+) {
+  return listenToDriverActiveBookings(driverId, (bookings) => {
+    callback(bookings[0] || null);
+  });
+}
+
+// Listen to all concurrent pooled active bookings assigned to a driver (up to 3 bookings / 3 seats)
+export function listenToDriverActiveBookings(
+  driverId: string,
+  callback: (bookings: Booking[]) => void
 ) {
   const activeStatuses: BookingStatus[] = [
     'DRIVER_ASSIGNED',
@@ -567,20 +688,27 @@ export function listenToDriverActiveBooking(
     q,
     (snapshot) => {
       if (snapshot.empty) {
-        callback(null);
+        callback([]);
       } else {
-        const docSnap = snapshot.docs[0];
-        callback({
+        const list: Booking[] = snapshot.docs.map((docSnap) => ({
           id: docSnap.id,
           ...docSnap.data(),
-        } as Booking);
+        })) as Booking[];
+
+        list.sort((a, b) => {
+          const tA = a.acceptedAt?.toMillis ? a.acceptedAt.toMillis() : new Date(a.acceptedAt || a.createdAt || 0).getTime();
+          const tB = b.acceptedAt?.toMillis ? b.acceptedAt.toMillis() : new Date(b.acceptedAt || b.createdAt || 0).getTime();
+          return tA - tB;
+        });
+
+        callback(list);
       }
     },
     (err) => {
       if (err.code !== 'permission-denied') {
-        console.error('Error listening to driver active booking:', err);
+        console.error('Error listening to driver active bookings:', err);
       }
-      callback(null);
+      callback([]);
     }
   );
 }

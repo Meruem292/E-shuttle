@@ -79,7 +79,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
   const [tickets, setTickets] = useState<IncidentTicket[]>([]);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(initialTicketId || null);
   const [isCreatingNew, setIsCreatingNew] = useState<boolean>(false);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('active');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Ticket Message Thread State
@@ -179,8 +179,8 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
   // Filtered Tickets List
   const filteredTickets = tickets.filter((t) => {
     const matchesStatus =
-      statusFilter === 'ALL'
-        ? true
+      statusFilter === 'active'
+        ? t.status === 'open' || t.status === 'in_progress'
         : statusFilter === 'open'
         ? t.status === 'open'
         : statusFilter === 'in_progress'
@@ -258,7 +258,11 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
   // Handle Sending Message in Ticket Thread
   const handleSendThreadMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!threadInput.trim() || !activeTicket?.channelId || sendingMessage) return;
+    const isEnded =
+      activeTicket?.status === 'resolved' ||
+      activeTicket?.status === 'closed' ||
+      activeTicket?.status === 'dismissed';
+    if (!threadInput.trim() || !activeTicket?.channelId || sendingMessage || isEnded) return;
 
     const textToSend = threadInput.trim();
     setThreadInput('');
@@ -1025,22 +1029,30 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                 {/* Follow up with Chat Button (if chat thread is hidden or channel not started yet) */}
                 {!showChatThread && (
                   <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleConnectChat}
-                      disabled={isConnectingChat}
-                      title="Open dedicated chat channel with admin regarding this ticket"
-                      className="flex-1 py-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow transition-all active:scale-95"
-                    >
-                      {isConnectingChat ? (
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <>
-                          <MessageSquare className="w-4 h-4" />
-                          <span>{currentUserRole === 'admin' ? 'Chat Reporter' : 'Chat Admin'}</span>
-                        </>
-                      )}
-                    </button>
+                    {activeTicket.status === 'resolved' ||
+                    activeTicket.status === 'closed' ||
+                    activeTicket.status === 'dismissed' ? (
+                      <div className="flex-1 py-2.5 px-3 bg-slate-100 text-slate-500 border border-slate-200 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 select-none">
+                        <span>🔒 Session Ended — Ticket {activeTicket.status}</span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleConnectChat}
+                        disabled={isConnectingChat}
+                        title="Open dedicated chat channel with admin regarding this ticket"
+                        className="flex-1 py-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow transition-all active:scale-95"
+                      >
+                        {isConnectingChat ? (
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            <MessageSquare className="w-4 h-4" />
+                            <span>{currentUserRole === 'admin' ? 'Chat Reporter' : 'Chat Admin'}</span>
+                          </>
+                        )}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setSelectedTicketId(null)}
@@ -1113,26 +1125,36 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                     <div ref={messagesEndRef} />
                   </div>
 
-                  {/* Message Reply Box */}
+                  {/* Message Reply Box or Session Ended Notice */}
                   <div className="bg-white border-t border-slate-200 p-3 shrink-0">
-                    <form onSubmit={handleSendThreadMessage} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder="Type a response or additional detail..."
-                        value={threadInput}
-                        onChange={(e) => setThreadInput(e.target.value)}
-                        disabled={sendingMessage}
-                        className="flex-1 bg-slate-50 border-2 border-slate-200 focus:border-[#0D47A1] rounded-2xl px-3.5 py-2 text-xs text-slate-800 font-medium focus:outline-none transition-colors"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!threadInput.trim() || sendingMessage}
-                        className="p-2.5 bg-[#0D47A1] hover:bg-[#1565C0] disabled:bg-slate-300 text-white rounded-2xl shadow transition-all active:scale-95 shrink-0"
-                        title="Send Reply"
-                      >
-                        <Send className="w-4 h-4" />
-                      </button>
-                    </form>
+                    {activeTicket.status === 'resolved' ||
+                    activeTicket.status === 'closed' ||
+                    activeTicket.status === 'dismissed' ? (
+                      <div className="bg-slate-100 border border-slate-300 rounded-2xl px-3.5 py-2.5 text-center text-xs font-black text-slate-600 flex items-center justify-center gap-2">
+                        <span>
+                          🔒 Support Session Ended — This ticket is {activeTicket.status.toUpperCase()} and chat is closed.
+                        </span>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleSendThreadMessage} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="Type a response or additional detail..."
+                          value={threadInput}
+                          onChange={(e) => setThreadInput(e.target.value)}
+                          disabled={sendingMessage}
+                          className="flex-1 bg-slate-50 border-2 border-slate-200 focus:border-[#0D47A1] rounded-2xl px-3.5 py-2 text-xs text-slate-800 font-medium focus:outline-none transition-colors"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!threadInput.trim() || sendingMessage}
+                          className="p-2.5 bg-[#0D47A1] hover:bg-[#1565C0] disabled:bg-slate-300 text-white rounded-2xl shadow transition-all active:scale-95 shrink-0"
+                          title="Send Reply"
+                        >
+                          <Send className="w-4 h-4" />
+                        </button>
+                      </form>
+                    )}
                   </div>
                 </div>
               )}
@@ -1166,7 +1188,12 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                 {/* Status Filter Pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                   {[
-                    { id: 'ALL', label: `All (${tickets.length})` },
+                    {
+                      id: 'active',
+                      label: `Active (${
+                        tickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length
+                      })`,
+                    },
                     { id: 'open', label: `Open (${tickets.filter((t) => t.status === 'open').length})` },
                     { id: 'in_progress', label: `In Progress (${tickets.filter((t) => t.status === 'in_progress').length})` },
                     { id: 'resolved', label: `Resolved (${tickets.filter((t) => t.status === 'resolved' || t.status === 'closed').length})` },

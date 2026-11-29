@@ -826,65 +826,69 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
             </p>
           </div>
 
-          {/* Actions & Filters */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Search */}
-            <div className="relative min-w-[180px]">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search stations..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs text-[#0D47A1] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D47A1]"
-              />
+          {/* Actions & Filters — Compact Mobile-First Toolbar */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              {/* Search */}
+              <div className="relative flex-1 sm:w-48">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search stations..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-3 py-2 bg-[#E3F2FD]/50 border border-[#0D47A1]/40 rounded-xl text-xs text-[#0D47A1] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0D47A1]"
+                />
+              </div>
+
+              {/* Re-link Zones & Stations Button */}
+              <button
+                onClick={async () => {
+                  const healed = await autoHealStationZoneRelations(stations, zones);
+                  const msg =
+                    healed > 0
+                      ? `Successfully re-linked ${healed} stations to their operational zones!`
+                      : 'All stations are actively connected to their operational zones.';
+                  setNotification(msg);
+                  toast.success(msg);
+                }}
+                title="Audit and automatically re-link all stations to their enclosing operational zones"
+                className="flex items-center gap-1.5 px-3 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Re-link</span>
+              </button>
             </div>
 
-            {/* Zone Filter */}
-            <select
-              value={zoneFilter}
-              onChange={(e) => setZoneFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-[#E3F2FD] border border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none"
-            >
-              <option value="all">All Operational Zones</option>
-              {zones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name}
-                </option>
-              ))}
-            </select>
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+              {/* Zone Filter */}
+              <select
+                value={zoneFilter}
+                onChange={(e) => setZoneFilter(e.target.value)}
+                className="w-full sm:w-auto px-2.5 py-2 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none truncate"
+              >
+                <option value="all">All Zones</option>
+                {zones.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {z.name}
+                  </option>
+                ))}
+              </select>
 
-            {/* Category Filter */}
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-[#E3F2FD] border border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none"
-            >
-              <option value="all">All Categories</option>
-              <option value="terminal">Terminals</option>
-              <option value="campus_gate">Campus Gates</option>
-              <option value="hub">Hubs</option>
-              <option value="building">Buildings</option>
-              <option value="stop">Stops</option>
-            </select>
-
-            {/* Re-link Zones & Stations Button */}
-            <button
-              onClick={async () => {
-                const healed = await autoHealStationZoneRelations(stations, zones);
-                const msg =
-                  healed > 0
-                    ? `Successfully re-linked ${healed} stations to their operational zones!`
-                    : 'All stations are actively connected to their operational zones.';
-                setNotification(msg);
-                toast.success(msg);
-              }}
-              title="Audit and automatically re-link all stations to their enclosing operational zones"
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Re-link Zones</span>
-            </button>
+              {/* Category Filter */}
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="w-full sm:w-auto px-2.5 py-2 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none truncate"
+              >
+                <option value="all">All Categories</option>
+                <option value="terminal">Terminals</option>
+                <option value="campus_gate">Campus Gates</option>
+                <option value="hub">Hubs</option>
+                <option value="building">Buildings</option>
+                <option value="stop">Stops</option>
+              </select>
+            </div>
           </div>
         </div>
 

@@ -20,10 +20,20 @@ import { SessionInactivityHandler } from './components/Common/SessionInactivityH
 import { PasswordExpiryNotification } from './components/Common/PasswordExpiryNotification';
 import { SuspendedAccountPortal } from './components/Common/SuspendedAccountPortal';
 import { useAppLogo, markLogoUrlAsFailed, officialLogoFallback } from './services/logoService';
+import { useToast } from './contexts/ToastContext';
+import {
+  subscribeToNotifications,
+  INCOMING_ALERT_EVENT,
+  AppNotificationItem,
+  playPickupChime,
+  triggerHapticVibrate,
+  sendNativePickupNotification,
+} from './services/notificationService';
 
 const MainAppContent: React.FC = () => {
   const { role, currentUser, userProfile, driverProfile, loading } = useAuth();
   const { logoUrl } = useAppLogo();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<string>('home');
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [chatChannelId, setChatChannelId] = useState<string | undefined>(undefined);
@@ -32,7 +42,14 @@ const MainAppContent: React.FC = () => {
   const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false);
   const tabHistoryRef = useRef<string[]>(['home']);
 
-  // Global listener to trigger notification modal, support tickets, and chat from anywhere
+  // Keep global Firestore real-time notification subscription active even on screens without a bell button (e.g. PENDING driver or SUSPENDED portal)
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const unsub = subscribeToNotifications(currentUser.uid, role || undefined, () => {});
+    return () => unsub();
+  }, [currentUser?.uid, role]);
+
+  // Global listener to trigger notification modal, support tickets, chat, tab navigation, and live incoming alerts
   useEffect(() => {
     const handleOpenModal = () => setIsNotificationOpen(true);
     const handleOpenTickets = (e: Event) => {
@@ -45,17 +62,55 @@ const MainAppContent: React.FC = () => {
       setChatChannelId(customEvent.detail?.channelId);
       setIsChatOpen(true);
     };
+    const handleNavigateTab = (e: Event) => {
+      const customEvent = e as CustomEvent<{ tab?: string }>;
+      if (customEvent.detail?.tab) {
+        setActiveTab(customEvent.detail.tab);
+      }
+    };
+    const handleIncomingAlert = (e: Event) => {
+      const customEvent = e as CustomEvent<{ item?: AppNotificationItem }>;
+      const item = customEvent.detail?.item;
+      if (!item) return;
+
+      // Play synthetic audio chime + haptic vibration + native browser notification + pop-up toast banner
+      if (item.type === 'account' && item.meta?.accountStatus === 'APPROVED') {
+        playPickupChime('driver_arrived');
+        triggerHapticVibrate([200, 100, 250]);
+        toast.success(`${item.title} — ${item.message}`);
+      } else if (item.type === 'warning' || item.meta?.accountStatus === 'SUSPENDED') {
+        playPickupChime('new_request');
+        triggerHapticVibrate([300, 100, 300]);
+        toast.warning(`${item.title} — ${item.message}`);
+      } else if (item.type === 'support' || item.type === 'account') {
+        playPickupChime('driver_assigned');
+        triggerHapticVibrate([150, 80, 150]);
+        toast.info(`${item.title} — ${item.message}`);
+      } else {
+        playPickupChime('driver_approaching');
+        triggerHapticVibrate([150, 80, 150]);
+        toast.info(`${item.title} — ${item.message}`);
+      }
+
+      sendNativePickupNotification(item.title, {
+        body: item.message,
+      });
+    };
 
     window.addEventListener('eshuttle_open_notifications', handleOpenModal);
     window.addEventListener('eshuttle_open_support_tickets', handleOpenTickets);
     window.addEventListener('eshuttle_open_chat', handleOpenChat);
+    window.addEventListener('eshuttle_navigate_tab', handleNavigateTab);
+    window.addEventListener(INCOMING_ALERT_EVENT, handleIncomingAlert);
 
     return () => {
       window.removeEventListener('eshuttle_open_notifications', handleOpenModal);
       window.removeEventListener('eshuttle_open_support_tickets', handleOpenTickets);
       window.removeEventListener('eshuttle_open_chat', handleOpenChat);
+      window.removeEventListener('eshuttle_navigate_tab', handleNavigateTab);
+      window.removeEventListener(INCOMING_ALERT_EVENT, handleIncomingAlert);
     };
-  }, []);
+  }, [toast]);
 
   // Track tab history for back button navigation
   const handleTabChange = (newTab: string) => {

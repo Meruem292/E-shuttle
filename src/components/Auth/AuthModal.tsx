@@ -398,7 +398,6 @@ export const AuthModal: React.FC = () => {
         }
       }
     } catch (err: any) {
-      console.error('Firebase Auth error:', err);
       const formatted = formatFirebaseError(err);
       setErrorMsg(formatted);
       toast.error(formatted);
@@ -444,7 +443,6 @@ export const AuthModal: React.FC = () => {
         toast.info('Account found. Please verify your registered mobile number.');
       }
     } catch (err: any) {
-      console.error('Lookup error:', err);
       const formatted = formatFirebaseError(err);
       setErrorMsg(formatted);
       toast.error(formatted);
@@ -473,7 +471,6 @@ export const AuthModal: React.FC = () => {
       setSuccessMsg(msg);
       toast.success(msg);
     } catch (err: any) {
-      console.error('Verification error:', err);
       const errTxt = err?.message || 'Incorrect security answer. Please check and try again.';
       setErrorMsg(errTxt);
       toast.error(errTxt);
@@ -502,7 +499,6 @@ export const AuthModal: React.FC = () => {
       setSuccessMsg(msg);
       toast.success(msg);
     } catch (err: any) {
-      console.error('Verification error:', err);
       const errTxt = err?.message || 'Mobile number verification failed. Please try again.';
       setErrorMsg(errTxt);
       toast.error(errTxt);
@@ -532,7 +528,7 @@ export const AuthModal: React.FC = () => {
               </span>
             </div>
             <h2 className="text-xl font-black text-[#0D47A1]">Admin Portal</h2>
-            <p className="text-xs text-slate-500 font-medium">E-Shuttle Operations & Control System</p>
+            <p className="text-xs text-slate-500 font-medium">Development of an IoT-Based E-shuttle Pickup Alert and Monitoring System</p>
           </div>
         ) : (
           <div className="text-center space-y-2">
@@ -548,7 +544,7 @@ export const AuthModal: React.FC = () => {
               />
             </div>
             <h2 className="text-xl font-black text-[#0D47A1]">E-Shuttle</h2>
-            <p className="text-xs text-slate-500 font-medium">Urban E-Shuttle Transit Service</p>
+            <p className="text-xs text-slate-500 font-medium">Development of an IoT-Based E-shuttle Pickup Alert and Monitoring System</p>
           </div>
         )}
 
@@ -914,6 +910,36 @@ export const AuthModal: React.FC = () => {
                 >
                   ✕
                 </button>
+              </div>
+            )}
+
+            {/* Inline Error & Success Banners for Standard Auth Form */}
+            {errorMsg && (
+              <div className="p-3 bg-rose-50 border border-rose-300 rounded-2xl text-rose-700 text-xs space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span className="font-semibold">{errorMsg}</span>
+                </div>
+                {mode === 'login' && errorMsg.includes('Administrator Portal') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('admin_login');
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="w-full py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-[11px] rounded-xl transition-colors shadow-sm"
+                  >
+                    Switch to Administrator Portal
+                  </button>
+                )}
+              </div>
+            )}
+
+            {successMsg && (
+              <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-800 text-xs flex items-start gap-2">
+                <CheckCircle className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                <span className="font-semibold">{successMsg}</span>
               </div>
             )}
 

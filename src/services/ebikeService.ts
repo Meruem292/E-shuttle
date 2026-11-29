@@ -14,6 +14,7 @@ import {
 import { db } from '../firebase/config';
 import { EBikeDevice, DriverProfile } from '../types';
 import { logActivity } from './activityLogService';
+import { addAppNotification } from './notificationService';
 
 /**
  * Real-time listener for all E-Bike hardware devices
@@ -302,6 +303,22 @@ export async function pairDriverRfidCard(driverUid: string, rfidCardUid: string)
   // Audit log RFID pairing
   const currentDriverSnap = await getDoc(driverRef).catch(() => null);
   const driverData = currentDriverSnap?.data() as DriverProfile | undefined;
+
+  // Send real-time notification to the driver about their linked RFID card
+  addAppNotification(
+    {
+      title: `🪪 RFID Card Linked: ${cleanRfid}`,
+      message: `Administrator linked RFID card [${cleanRfid}] to your driver account. You can now tap this card on any E-Shuttle to go ONLINE.`,
+      type: 'account',
+      meta: {
+        driverId: driverUid,
+        rfidCardUid: cleanRfid,
+        accountStatus: driverData?.accountStatus || 'APPROVED',
+      },
+    },
+    driverUid
+  );
+
   logActivity({
     action: 'UPDATE',
     actionLabel: 'Paired RFID Card',

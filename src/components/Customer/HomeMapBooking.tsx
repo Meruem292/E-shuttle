@@ -20,6 +20,7 @@ import {
   Layers,
   ArrowRight,
   Headphones,
+  Users,
 } from 'lucide-react';
 import {
   calculateFare,
@@ -40,7 +41,6 @@ import {
   updateBookingStatus,
   listenToCustomerActiveBooking,
   listenToOnlineDrivers,
-  submitRideRating,
 } from '../../services/bookingService';
 import { useBackHandler } from '../../contexts/NativeBackContext';
 import { useAppLogo, markLogoUrlAsFailed, officialLogoFallback } from '../../services/logoService';
@@ -97,6 +97,7 @@ export const HomeMapBooking: React.FC = () => {
   const [pickupSearch, setPickupSearch] = useState<string>('');
 
   // Fare & Active Booking State
+  const [passengerCount, setPassengerCount] = useState<number>(1);
   const [activeBooking, setActiveBooking] = useState<Booking | null>(null);
   const [onlineDrivers, setOnlineDrivers] = useState<DriverProfile[]>([]);
   const [isBookingLoading, setIsBookingLoading] = useState<boolean>(false);
@@ -195,22 +196,7 @@ export const HomeMapBooking: React.FC = () => {
     };
   }, [stations, activeBooking]);
 
-  // Rating Modal
-  const [showRatingModal, setShowRatingModal] = useState<boolean>(false);
-  const [completedBookingToRate, setCompletedBookingToRate] = useState<Booking | null>(null);
-  const [ratingValue, setRatingValue] = useState<number>(5);
-  const [ratingComment, setRatingComment] = useState<string>('');
-
   // Native Back Button Handlers
-  useBackHandler(
-    showRatingModal,
-    () => {
-      setShowRatingModal(false);
-      return true;
-    },
-    20,
-    'rating-modal'
-  );
 
   useBackHandler(
     showDestinationModal,
@@ -253,7 +239,7 @@ export const HomeMapBooking: React.FC = () => {
   );
 
   useBackHandler(
-    !activeBooking && bookingStep === 'booking' && destination === null && !showDestinationModal && isSelectingOnMap === null && !showPickupModal && !showRatingModal,
+    !activeBooking && bookingStep === 'booking' && destination === null && !showDestinationModal && isSelectingOnMap === null && !showPickupModal,
     () => {
       setBookingStep('select_zone');
       return true;
@@ -599,8 +585,8 @@ export const HomeMapBooking: React.FC = () => {
         lastBookingStatusRef.current = null;
         alerted300mBookingIdRef.current = null;
         if (activeBooking && activeBooking.status === 'RIDE_STARTED') {
-          setCompletedBookingToRate(activeBooking);
-          setShowRatingModal(true);
+          setDestination(null);
+          toast.success('Trip completed! Thank you for riding E-Shuttle.');
         }
         setActiveBooking(null);
       }
@@ -779,9 +765,10 @@ export const HomeMapBooking: React.FC = () => {
         estMinutes,
         fareAmount,
         effectiveZoneId,
-        effectiveZoneName
+        effectiveZoneName,
+        passengerCount
       );
-      toast.success('Shuttle ride requested! Searching for available drivers nearby...');
+      toast.success(`Shuttle requested for ${passengerCount} passenger${passengerCount > 1 ? 's' : ''}! Searching for available drivers nearby...`);
     } catch (err: any) {
       console.error('Booking error:', err);
       const errMsg = err.message || 'Failed to create booking.';
@@ -805,26 +792,6 @@ export const HomeMapBooking: React.FC = () => {
     }
   };
 
-  // Handle Submit Rating
-  const handleRatingSubmit = async () => {
-    if (!completedBookingToRate || !completedBookingToRate.id || !completedBookingToRate.driverId || !currentUser) return;
-    try {
-      await submitRideRating(
-        completedBookingToRate.id,
-        currentUser.uid,
-        completedBookingToRate.driverId,
-        ratingValue,
-        ratingComment
-      );
-      setShowRatingModal(false);
-      setCompletedBookingToRate(null);
-      setDestination(null);
-      toast.success('Thank you for your rating and feedback!');
-    } catch (err: any) {
-      console.error('Error submitting rating:', err);
-      toast.error(err?.message || 'Failed to submit rating.');
-    }
-  };
 
   // Active stations only for lists
   const activeStations = useMemo(() => {
@@ -1064,8 +1031,14 @@ export const HomeMapBooking: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-black text-[#0D47A1]">Searching for Nearby E-Shuttle...</h3>
-                  <p className="text-xs text-slate-500 font-medium">Broadcasting request to nearby drivers</p>
+                  <p className="text-xs text-slate-500 font-medium">
+                    Broadcasting request for {activeBooking.passengerCount || 1} passenger{(activeBooking.passengerCount || 1) > 1 ? 's' : ''}
+                  </p>
                 </div>
+                <span className="inline-flex items-center gap-1.5 bg-[#E3F2FD] border border-[#0D47A1] text-[#0D47A1] text-[11px] font-black px-3 py-1 rounded-full uppercase">
+                  <Users className="w-3.5 h-3.5" />
+                  <span>{activeBooking.passengerCount || 1} {(activeBooking.passengerCount || 1) > 1 ? 'Passengers' : 'Passenger'} Boarding</span>
+                </span>
                 <div className="w-full bg-[#E3F2FD] h-2 rounded-full overflow-hidden border border-[#0D47A1]/40">
                   <div className="bg-[#0D47A1] h-full w-2/3 animate-pulse"></div>
                 </div>
@@ -1151,11 +1124,17 @@ export const HomeMapBooking: React.FC = () => {
                       <p className="text-xs text-slate-500 font-medium">{sanitizeVehicleInfo(activeBooking.driverVehicleInfo)}</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="inline-block bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase">
-                      Free Shuttle
+                  <div className="text-right space-y-1">
+                    <div className="flex items-center justify-end gap-1">
+                      <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase">
+                        <Users className="w-3 h-3" />
+                        <span>{activeBooking.passengerCount || 1} Pax</span>
+                      </span>
+                      <span className="inline-block bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase">
+                        Free
+                      </span>
                     </div>
-                    <div className="text-[10px] text-slate-500 font-medium mt-0.5">{activeBooking.distanceKm} km trip</div>
+                    <div className="text-[10px] text-slate-500 font-medium">{activeBooking.distanceKm} km trip</div>
                   </div>
                 </div>
 
@@ -1516,15 +1495,58 @@ export const HomeMapBooking: React.FC = () => {
               </span>
             </div>
 
+            {/* PASSENGER QUANTITY SELECTOR (1 - 3 PASSENGERS PER REQUEST) */}
+            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/40 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shrink-0">
+                  <Users className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] uppercase font-extrabold text-[#0D47A1] tracking-wider leading-tight">
+                    Passengers Boarding
+                  </div>
+                  <div className="text-[10px] text-slate-500 font-medium truncate">
+                    Shuttle pools up to 3 seats total
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                {[1, 2, 3].map((count) => {
+                  const isSelected = passengerCount === count;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => setPassengerCount(count)}
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-black transition-all active:scale-95 border ${
+                        isSelected
+                          ? 'bg-[#0D47A1] text-white border-[#0D47A1] shadow-sm'
+                          : 'bg-white text-[#0D47A1] border-[#0D47A1]/40 hover:bg-[#E3F2FD]'
+                      }`}
+                    >
+                      {count} {count === 1 ? 'Pax' : 'Pax'}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Route & Shuttle Preview Card */}
             {destination && (
               <div className="bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-2xl p-3 flex items-center justify-between text-[#0D47A1] animate-in fade-in duration-200">
                 <div className="space-y-0.5">
-                  <div className="inline-block bg-white text-[#0D47A1] border border-[#0D47A1] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
-                    Free Shuttle
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-block bg-white text-[#0D47A1] border border-[#0D47A1] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+                      Free Shuttle
+                    </span>
+                    <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+                      <Users className="w-3 h-3" />
+                      <span>{passengerCount} Pax</span>
+                    </span>
                   </div>
-                  <div className="text-base font-black text-[#0D47A1]">Free Ride</div>
-                  <div className="text-[10px] text-slate-600 font-medium">Designated Route</div>
+                  <div className="text-base font-black text-[#0D47A1]">Free Pooled Ride</div>
+                  <div className="text-[10px] text-slate-600 font-medium">Designated Route • Max 3 seats/shuttle</div>
                 </div>
                 <div className="text-right space-y-0.5">
                   <div className="text-xs font-black text-[#0D47A1]">{distanceKm} km distance</div>
@@ -1574,7 +1596,7 @@ export const HomeMapBooking: React.FC = () => {
               ) : destination && destinationProximityCheck && !destinationProximityCheck.isWithinRadius ? (
                 <span>Outside Drop-off Radius</span>
               ) : (
-                <span>{destination ? 'Request Shuttle' : 'Select Destination'}</span>
+                <span>{destination ? `Request Shuttle (${passengerCount} Pax)` : 'Select Destination'}</span>
               )}
             </button>
           </div>
@@ -1800,56 +1822,6 @@ export const HomeMapBooking: React.FC = () => {
         </div>
       )}
 
-      {/* RIDE COMPLETED RATING MODAL */}
-      {showRatingModal && (
-        <div className="fixed inset-0 z-50 bg-[#0D47A1]/25 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-md p-6 space-y-4 text-center shadow-2xl text-[#0D47A1]">
-            <div className="w-16 h-16 bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-full flex items-center justify-center mx-auto text-[#0D47A1]">
-              <CheckCircle2 className="w-8 h-8 text-[#0D47A1]" />
-            </div>
-            <div>
-              <h3 className="text-xl font-black text-[#0D47A1]">Trip Completed!</h3>
-              <p className="text-xs text-slate-500 font-medium">How was your E-Shuttle journey with {completedBookingToRate?.driverName}?</p>
-            </div>
-
-            {/* Stars Selector */}
-            <div className="flex items-center justify-center gap-2 py-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setRatingValue(star)}
-                  className={`px-3 py-1.5 rounded-xl font-black text-xs transition-all flex items-center gap-1 border ${
-                    star <= ratingValue
-                      ? 'bg-amber-400 text-[#0D47A1] border-amber-500 font-extrabold shadow-sm'
-                      : 'bg-slate-100 text-slate-400 border-slate-200'
-                  }`}
-                >
-                  <span>{star}</span>
-                  <Star className="w-3.5 h-3.5 fill-current" />
-                </button>
-              ))}
-            </div>
-
-            <textarea
-              value={ratingComment}
-              onChange={(e) => setRatingComment(e.target.value)}
-              placeholder="Leave feedback for driver (optional)..."
-              rows={3}
-              className="w-full bg-[#F8FAFC] border border-[#0D47A1]/60 rounded-2xl p-3 text-xs text-[#0D47A1] placeholder-slate-400 focus:outline-none focus:border-[#0D47A1] focus:bg-white"
-            />
-
-            <button
-              onClick={handleRatingSubmit}
-              title="Submit feedback and rating for your driver"
-              className="w-full py-3.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-2xl font-black text-sm shadow-lg active:scale-95 transition-transform flex items-center justify-center gap-2 border border-[#0D47A1]"
-            >
-              <Send className="w-4 h-4" />
-              <span>Submit Rating</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* LIVE RIDE CHAT DRAWER */}
       <ChatDrawer

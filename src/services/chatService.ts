@@ -41,6 +41,9 @@ export interface ChatChannel {
   bookingId?: string;
   title?: string;
   subtitle?: string;
+  sessionStatus?: 'active' | 'ended';
+  endedAt?: any;
+  archived?: boolean;
   createdAt?: any;
   updatedAt?: any;
 }
@@ -313,6 +316,7 @@ export async function sendChatMessage(
         lastMessage: cleanText,
         lastMessageTime: serverTimestamp(),
         unreadCounts: updatedUnread,
+        archived: false,
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -590,3 +594,115 @@ export async function markChannelAsRead(
     notifyLocalSubscribers();
   }
 }
+
+// 6. End a Support / Investigation Chat Session once Ticket or Appeal is Resolved
+export async function endChatChannelSession(
+  channelId: string,
+  reasonLabel?: string
+): Promise<void> {
+  if (!channelId) return;
+  const channelRef = doc(db, 'chatChannels', channelId);
+  const nowIso = new Date().toISOString();
+  const closingText = reasonLabel || '🔒 Session Ended — Case Resolved';
+
+  try {
+    const snap = await getDoc(channelRef);
+    if (snap.exists()) {
+      const cData = snap.data() as ChatChannel;
+      const clearedUnreads: Record<string, number> = {};
+      Object.keys(cData.unreadCounts || {}).forEach((k) => {
+        clearedUnreads[k] = 0;
+      });
+      await updateDoc(channelRef, {
+        sessionStatus: 'ended',
+        endedAt: serverTimestamp(),
+        lastMessage: closingText,
+        unreadCounts: clearedUnreads,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn('Firestore endChatChannelSession error:', err);
+  }
+
+  const localChans = getLocalChannels();
+  const idx = localChans.findIndex((c) => c.id === channelId);
+  if (idx >= 0) {
+    localChans[idx].sessionStatus = 'ended';
+    localChans[idx].endedAt = nowIso;
+    localChans[idx].lastMessage = closingText;
+    if (localChans[idx].unreadCounts) {
+      Object.keys(localChans[idx].unreadCounts!).forEach((k) => {
+        localChans[idx].unreadCounts![k] = 0;
+      });
+    }
+    localChans[idx].updatedAt = nowIso;
+    saveLocalChannels(localChans);
+    notifyLocalSubscribers();
+  }
+}
+
+// 7. Reopen a Chat Session (when a new active ticket/appeal is filed or ticket is reopened)
+export async function reopenChatChannelSession(channelId: string): Promise<void> {
+  if (!channelId) return;
+  const channelRef = doc(db, 'chatChannels', channelId);
+  const nowIso = new Date().toISOString();
+
+  try {
+    const snap = await getDoc(channelRef);
+    if (snap.exists()) {
+      await updateDoc(channelRef, {
+        sessionStatus: 'active',
+        endedAt: null,
+        archived: false,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn('Firestore reopenChatChannelSession error:', err);
+  }
+
+  const localChans = getLocalChannels();
+  const idx = localChans.findIndex((c) => c.id === channelId);
+  if (idx >= 0) {
+    localChans[idx].sessionStatus = 'active';
+    localChans[idx].endedAt = undefined;
+    localChans[idx].archived = false;
+    localChans[idx].updatedAt = nowIso;
+    saveLocalChannels(localChans);
+    notifyLocalSubscribers();
+  }
+}
+
+// 8. Archive or Unarchive a Chat Channel
+export async function archiveChatChannel(
+  channelId: string,
+  archived: boolean = true
+): Promise<void> {
+  if (!channelId) return;
+  const channelRef = doc(db, 'chatChannels', channelId);
+  const nowIso = new Date().toISOString();
+
+  try {
+    const snap = await getDoc(channelRef);
+    if (snap.exists()) {
+      await updateDoc(channelRef, {
+        archived,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn('Firestore archiveChatChannel error:', err);
+  }
+
+  const localChans = getLocalChannels();
+  const idx = localChans.findIndex((c) => c.id === channelId);
+  if (idx >= 0) {
+    localChans[idx].archived = archived;
+    localChans[idx].updatedAt = nowIso;
+    saveLocalChannels(localChans);
+    notifyLocalSubscribers();
+  }
+}
+
+

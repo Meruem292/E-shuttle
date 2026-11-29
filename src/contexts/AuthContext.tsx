@@ -25,6 +25,7 @@ import { UserProfile, DriverProfile, UserRole, AccountStatus, EBikeDevice } from
 import { subscribeToEBikes, autoResolveRfidAssignment } from '../services/ebikeService';
 import { sanitizeVehicleInfo } from '../utils/sanitizeVehicle';
 import { logActivity } from '../services/activityLogService';
+import { addAppNotification } from '../services/notificationService';
 import { isValidEmail, isValidPhoneNumber, isValidDriverLicense, isValidFullName } from '../utils/validation';
 
 /**
@@ -406,14 +407,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [currentUser?.uid]);
 
-  const resolveEmailFromIdentifier = async (identifier: string): Promise<string> => {
+  const resolveEmailFromIdentifier = async (identifier: string, isAdminMode = false): Promise<string> => {
     const clean = identifier.trim().toLowerCase();
+    if (!clean) {
+      throw new Error('Please enter your email address or username.');
+    }
     if (clean.includes('@')) {
       return clean;
-    }
-
-    if (clean === 'admin') {
-      return 'admin@eshuttle.com';
     }
 
     try {
@@ -422,7 +422,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const snap = await getDocs(q);
       if (!snap.empty) {
         const uData = snap.docs[0].data();
-        if (uData.email) return uData.email;
+        if (uData.email) return uData.email.trim().toLowerCase();
       }
 
       const driversRef = collection(db, 'drivers');
@@ -430,17 +430,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const snapD = await getDocs(qD);
       if (!snapD.empty) {
         const dData = snapD.docs[0].data();
-        if (dData.email) return dData.email;
+        if (dData.email) return dData.email.trim().toLowerCase();
+      }
+
+      // If in admin mode or identifier is admin-like, check admin role profiles in users collection
+      if (isAdminMode || clean === 'admin' || clean.startsWith('admin')) {
+        const qAdmin = query(usersRef, where('role', '==', 'admin'));
+        const snapAdmin = await getDocs(qAdmin);
+        if (!snapAdmin.empty) {
+          for (const d of snapAdmin.docs) {
+            const data = d.data();
+            const uName = (data.username || '').trim().toLowerCase();
+            const uEmail = (data.email || '').trim().toLowerCase();
+            const emailPrefix = uEmail.split('@')[0];
+            if (uName === clean || emailPrefix === clean) {
+              if (uEmail) return uEmail;
+            }
+          }
+          if (clean === 'admin') {
+            const firstAdminEmail = snapAdmin.docs[0].data()?.email;
+            if (firstAdminEmail) return firstAdminEmail.trim().toLowerCase();
+          }
+        }
       }
     } catch (err) {
       console.warn('Username lookup error:', err);
     }
 
-    if (clean.startsWith('admin')) {
+    if (clean === 'admin' || clean.startsWith('admin') || isAdminMode) {
       return 'admin@eshuttle.com';
     }
 
-    return identifier;
+    throw new Error('No account found with that username. Please sign in using your registered email address.');
   };
 
   const signIn = async (emailOrUsername: string, pass: string) => {
@@ -451,7 +472,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw new Error('Access Denied: Administrator accounts cannot sign in through this form. Please use the dedicated Administrator Portal.');
       }
 
-      const resolvedEmail = await resolveEmailFromIdentifier(emailOrUsername);
+      const resolvedEmail = await resolveEmailFromIdentifier(emailOrUsername, false);
       if (resolvedEmail.toLowerCase() === 'admin@eshuttle.com' || resolvedEmail.toLowerCase().startsWith('admin@')) {
         throw new Error('Access Denied: Administrator accounts cannot sign in through this form. Please use the dedicated Administrator Portal.');
       }
@@ -508,15 +529,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInAdmin = async (emailOrUsername: string, pass: string) => {
     setLoading(true);
     try {
-      const resolvedEmail = await resolveEmailFromIdentifier(emailOrUsername);
-      const res = await signInWithEmailAndPassword(auth, resolvedEmail, pass);
+      const resolvedEmail = await resolveEmailFromIdentifier(emailOrUsername, true);
+      if (!resolvedEmail.includes('@')) {
+        throw new Error('Please enter a valid administrator username or email address.');
+      }
+
+      let res;
+      try {
+        res = await signInWithEmailAndPassword(auth, resolvedEmail, pass);
+      } catch (authErr: any) {
+        const cleanInput = emailOrUsername.trim().toLowerCase();
+        // If user entered 'admin' and a custom admin email from Firestore failed, fallback to admin@eshuttle.com
+        if (cleanInput === 'admin' && resolvedEmail !== 'admin@eshuttle.com') {
+          try {
+            res = await signInWithEmailAndPassword(auth, 'admin@eshuttle.com', pass);
+          } catch {
+            // Fall through to master admin auto-provision check
+          }
+        }
+
+        // Auto-provision master admin@eshuttle.com in Firebase Auth if it has not been initialized yet
+        if (!res && (resolvedEmail === 'admin@eshuttle.com' || cleanInput === 'admin')) {
+          if (
+            (authErr?.code === 'auth/invalid-credential' || authErr?.code === 'auth/user-not-found') &&
+            pass.length >= 6
+          ) {
+            try {
+              res = await createUserWithEmailAndPassword(auth, 'admin@eshuttle.com', pass);
+            } catch {
+              throw authErr;
+            }
+          } else {
+            throw authErr;
+          }
+        } else if (!res) {
+          throw authErr;
+        }
+      }
+
+      const actualEmail = (res.user.email || resolvedEmail).trim().toLowerCase();
       const userDocRef = doc(db, 'users', res.user.uid);
-      const userSnap = await getDoc(userDocRef);
+      let userSnap = await getDoc(userDocRef);
+
+      let matchedAdminProfile: UserProfile | null = null;
+      if (!userSnap.exists()) {
+        try {
+          const emailQ = query(collection(db, 'users'), where('email', '==', actualEmail));
+          const emailSnap = await getDocs(emailQ);
+          if (!emailSnap.empty && emailSnap.docs[0].data()?.role === 'admin') {
+            matchedAdminProfile = { ...(emailSnap.docs[0].data() as UserProfile), uid: res.user.uid };
+            await setDoc(userDocRef, sanitizeFirestoreData(matchedAdminProfile));
+            userSnap = await getDoc(userDocRef);
+          }
+        } catch {}
+      }
 
       const isAdminEmail =
-        res.user.email?.toLowerCase() === 'admin@eshuttle.com' ||
+        actualEmail === 'admin@eshuttle.com' ||
         resolvedEmail.trim().toLowerCase() === 'admin@eshuttle.com';
-      const isRoleAdmin = userSnap.exists() && userSnap.data()?.role === 'admin';
+      const isRoleAdmin =
+        (userSnap.exists() && userSnap.data()?.role === 'admin') || Boolean(matchedAdminProfile);
 
       if (!isAdminEmail && !isRoleAdmin) {
         await firebaseSignOut(auth);
@@ -536,7 +608,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           uid: res.user.uid,
           role: 'admin',
           fullName: 'Platform Administrator',
-          email: res.user.email || resolvedEmail,
+          email: actualEmail,
           username: 'admin',
           phone: '+63 917 000 0000',
           accountStatus: 'APPROVED',
@@ -554,12 +626,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           entityType: 'ADMIN',
           entityId: res.user.uid,
           entityName: 'Platform Administrator',
-          summary: `Master administrator profile initialized for "${resolvedEmail}"`,
+          summary: `Master administrator profile initialized for "${actualEmail}"`,
           details: {
             summary: 'Initial master admin profile document created in Firestore',
-            after: { uid: res.user.uid, email: resolvedEmail, role: 'admin', username: 'admin' },
+            after: { uid: res.user.uid, email: actualEmail, role: 'admin', username: 'admin' },
           },
-          performedBy: { uid: res.user.uid, name: 'Platform Administrator', email: resolvedEmail, role: 'admin' },
+          performedBy: { uid: res.user.uid, name: 'Platform Administrator', email: actualEmail, role: 'admin' },
           severity: 'success',
         }).catch(() => {});
       } else if (userSnap.exists()) {
@@ -574,9 +646,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         actionLabel: 'Admin Signed In',
         entityType: 'AUTH',
         entityId: res.user.uid,
-        entityName: resolvedEmail,
-        summary: `Administrator "${resolvedEmail}" authenticated into Admin Console`,
-        performedBy: { uid: res.user.uid, name: 'Platform Administrator', email: resolvedEmail, role: 'admin' },
+        entityName: actualEmail,
+        summary: `Administrator "${actualEmail}" authenticated into Admin Console`,
+        performedBy: { uid: res.user.uid, name: 'Platform Administrator', email: actualEmail, role: 'admin' },
         severity: 'info',
       }).catch(() => {});
     } catch (err) {
@@ -775,6 +847,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setDriverProfile(driverDoc);
       setUserProfile(null);
       setRole('driver');
+
+      // Notify Admin about the new pending driver application
+      addAppNotification(
+        {
+          title: `🪪 New Driver Application: ${fullName.trim()}`,
+          message: `${fullName.trim()} (${cleanEmail}) applied as an E-Shuttle Driver (License: ${
+            driverLicenseNumber?.trim() || 'Uploaded'
+          }). Pending administrator approval.`,
+          type: 'account',
+          meta: {
+            driverId: userUid,
+            driverName: fullName.trim(),
+            accountStatus: 'PENDING',
+            adminTab: 'users',
+          },
+        },
+        'admin'
+      );
+
+      // Notify the Driver that their application was received and is awaiting Admin verification
+      addAppNotification(
+        {
+          title: `⏳ Driver Application Pending Approval`,
+          message: `Welcome ${fullName.trim()}! Your driver application has been submitted. You will receive an instant notification as soon as an Administrator approves your account.`,
+          type: 'account',
+          meta: {
+            driverId: userUid,
+            accountStatus: 'PENDING',
+          },
+        },
+        userUid
+      );
 
       logActivity({
         action: 'AUTH_REGISTER',
