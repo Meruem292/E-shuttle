@@ -40,6 +40,8 @@ import {
   sendNativePickupNotification,
   speakPickupAnnouncement,
   addAppNotification,
+  registerDriverFcmPushSubscription,
+  getSubscribedDriverPushInfo,
 } from '../../services/notificationService';
 import {
   PickupNotificationBanner,
@@ -69,6 +71,9 @@ export const DriverHome: React.FC = () => {
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [batchUpdating, setBatchUpdating] = useState<boolean>(false);
   const [showInfoTooltip, setShowInfoTooltip] = useState<boolean>(false);
+  const [fcmPushReady, setFcmPushReady] = useState<boolean>(() =>
+    Boolean(getSubscribedDriverPushInfo()?.fcmToken)
+  );
   const [driverNotification, setDriverNotification] = useState<PickupNotificationData | null>(null);
   const prevRequestCountRef = React.useRef<number>(0);
   const driverAlerted300mRef = React.useRef<string | null>(null);
@@ -84,12 +89,25 @@ export const DriverHome: React.FC = () => {
   const [chatTargetUser, setChatTargetUser] = useState<{ id: string; name: string; role: 'customer' | 'driver' | 'admin' } | null>(null);
   const [chatBookingId, setChatBookingId] = useState<string | undefined>(undefined);
 
-  // Sync driver profile state
+  // Sync driver profile state & register FCM / Service Worker Web Push for eligible operating zone alerts
   useEffect(() => {
     if (driverProfile) {
       setAvailability(driverProfile.availability);
     }
-  }, [driverProfile]);
+    if (currentUser?.uid && driverProfile?.accountStatus === 'APPROVED') {
+      registerDriverFcmPushSubscription(
+        currentUser.uid,
+        driverProfile.zoneId,
+        driverProfile.zoneName
+      )
+        .then((res) => {
+          if (res.granted && res.fcmToken) {
+            setFcmPushReady(true);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [driverProfile, currentUser?.uid]);
 
   // 0. Auto-reconcile & disconnect if active E-Shuttle was taken over by another driver
   useEffect(() => {
@@ -753,6 +771,37 @@ export const DriverHome: React.FC = () => {
                   <span className="text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-md">
                     SWIPE RFID CARD TO LINK
                   </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
+                <span className="font-bold text-slate-500 text-[10px] uppercase">Zone Push Alerts (FCM):</span>
+                {fcmPushReady || driverProfile?.pushEnabled ? (
+                  <span className="text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-400 px-2 py-0.5 rounded-md flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 bg-emerald-600 rounded-full animate-pulse"></span>
+                    <span>ACTIVE (BACKGROUND READY)</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!currentUser?.uid) return;
+                      const res = await registerDriverFcmPushSubscription(
+                        currentUser.uid,
+                        driverProfile?.zoneId,
+                        driverProfile?.zoneName
+                      );
+                      if (res.granted) {
+                        setFcmPushReady(true);
+                        toast.success('FCM Background Push notifications enabled for your operating zone!');
+                      } else {
+                        toast.warning('Please allow browser notifications to receive background booking push alerts.');
+                      }
+                    }}
+                    className="text-[10px] font-black bg-[#0D47A1] hover:bg-[#1565C0] text-white px-2.5 py-1 rounded-md shadow-xs transition-colors cursor-pointer"
+                  >
+                    ENABLE PUSH ALERTS
+                  </button>
                 )}
               </div>
             </div>

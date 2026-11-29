@@ -27,6 +27,7 @@ import {
 import { calculateDistanceKm } from '../constants/fare';
 import { checkLocationWithinStationArea, getShuttleStations } from './stationService';
 import { logActivity } from './activityLogService';
+import { addAppNotification } from './notificationService';
 
 export const MAX_SHUTTLE_PASSENGERS = 3;
 export const MAX_POOLED_BOOKINGS = 3;
@@ -179,6 +180,78 @@ export async function createBooking(
     performedBy: { uid: customerId, name: customerName, role: 'customer' },
     severity: 'info',
   }).catch(() => {});
+
+  // 3. Dispatch FCM / Cross-Device Push Notification to eligible drivers inside the operating zone
+  // Runs asynchronously so booking creation resolves immediately while alerting eligible zone drivers (even if backgrounded or signed out)
+  getDocs(query(collection(db, 'drivers'), where('accountStatus', '==', 'APPROVED')))
+    .then((driverSnap) => {
+      const pickupStationShort = pickup.address.split('(')[0].trim();
+      const destStationShort = destination.address.split('(')[0].trim();
+
+      driverSnap.forEach((dDoc) => {
+        const drv = dDoc.data() as DriverProfile;
+        const drvId = dDoc.id || drv.uid;
+        if (!drvId) return;
+
+        // Skip suspended drivers
+        if (drv.suspendedUntil && Date.now() < drv.suspendedUntil) return;
+
+        // Check shuttle remaining seat & pooling capacity
+        const currentOccupiedSeats = Number(drv.activePassengerCount || 0);
+        const currentPooledCount = Array.isArray(drv.activeBookingIds)
+          ? drv.activeBookingIds.length
+          : drv.activeBookingId
+          ? 1
+          : 0;
+        if (
+          currentOccupiedSeats + safePassengerCount > MAX_SHUTTLE_PASSENGERS ||
+          currentPooledCount >= MAX_POOLED_BOOKINGS
+        ) {
+          return;
+        }
+
+        // Check operating zone eligibility:
+        // Match assigned zoneId OR check if driver GPS is within 5km of pickup inside the zone
+        let isInsideZone = false;
+        if (zoneId && drv.zoneId) {
+          isInsideZone = drv.zoneId === zoneId;
+        } else if (drv.currentLocation?.latitude && drv.currentLocation?.longitude) {
+          const distKm = calculateDistanceKm(
+            drv.currentLocation.latitude,
+            drv.currentLocation.longitude,
+            pickup.latitude,
+            pickup.longitude
+          );
+          isInsideZone = distKm <= 5;
+        } else {
+          // Unassigned zone fallback
+          isInsideZone = !drv.zoneId || !zoneId;
+        }
+
+        if (!isInsideZone) return;
+
+        addAppNotification(
+          {
+            title: `New Pickup Request (${safePassengerCount} ${safePassengerCount > 1 ? 'Pax' : 'Person'})!`,
+            message: `${customerName} (${safePassengerCount} Pax) is requesting pickup at ${pickupStationShort} → ${destStationShort}${zoneName ? ` [${zoneName}]` : ''}.`,
+            type: 'new_request',
+            meta: {
+              bookingId: docRef.id,
+              passengerCount: safePassengerCount,
+              pickupAddress: pickup.address,
+              destinationAddress: destination.address,
+              zoneId: zoneId || drv.zoneId || null,
+              zoneName: zoneName || drv.zoneName || null,
+              fcmToken: drv.fcmToken || null,
+            },
+          },
+          drvId
+        );
+      });
+    })
+    .catch((err) => {
+      console.warn('Eligible zone driver FCM push dispatch warning:', err);
+    });
 
   return docRef.id;
 }

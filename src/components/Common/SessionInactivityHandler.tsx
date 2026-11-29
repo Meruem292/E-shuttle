@@ -44,8 +44,12 @@ export const SessionInactivityHandler: React.FC = () => {
   };
 
   // 1. Setup User Interaction Listeners (throttled)
+  // NOTE: Auto-logout applies ONLY to 'customer' (User) and 'driver' roles.
+  // Admin accounts remain continuously signed in to monitor live operations.
+  const isAutoLogoutRole = role === 'customer' || role === 'driver';
+
   useEffect(() => {
-    if (!currentUser || !role) {
+    if (!currentUser || !role || !isAutoLogoutRole) {
       setShowWarning(false);
       return;
     }
@@ -152,9 +156,9 @@ export const SessionInactivityHandler: React.FC = () => {
       window.removeEventListener('storage', handleStorageChange);
       clearInterval(checkInterval);
     };
-  }, [currentUser, role, logout]);
+  }, [currentUser, role, isAutoLogoutRole, logout]);
 
-  if (!showWarning || !currentUser || !role) {
+  if (!showWarning || !currentUser || !role || !isAutoLogoutRole) {
     return null;
   }
 

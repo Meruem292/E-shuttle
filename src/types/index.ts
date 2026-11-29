@@ -77,6 +77,9 @@ export interface DriverProfile {
   activeBookingId?: string | null;
   activeBookingIds?: string[]; // Up to 3 concurrent pooled booking IDs
   activePassengerCount?: number; // Current total occupied seats (0..3)
+  fcmToken?: string | null; // Firebase Cloud Messaging / Web Push token for background booking alerts
+  pushEnabled?: boolean; // Whether driver device is subscribed to FCM / Web Push notifications
+  lastPushRegisteredAt?: number | null;
   rating?: number;
   totalRides?: number;
   createdAt: any;

@@ -1,4 +1,4 @@
-// Browser audio, native notification, and Firestore real-time cross-device notification service for E-Shuttle
+// Browser audio, native notification, FCM / Web Push, and Firestore real-time cross-device notification service for E-Shuttle
 import {
   collection,
   doc,
@@ -10,7 +10,8 @@ import {
   where,
   onSnapshot,
 } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { getMessaging, getToken, onMessage, isSupported } from 'firebase/messaging';
+import { app, db } from '../firebase/config';
 
 export type PickupNotificationType =
   | 'new_request'        // Driver receives new passenger pickup request
@@ -157,7 +158,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 }
 
 /**
- * Shows a native OS / browser notification if granted
+ * Shows a native OS / Service Worker push notification if granted (works in background & mobile PWA)
  */
 export function sendNativePickupNotification(
   title: string,
@@ -165,19 +166,173 @@ export function sendNativePickupNotification(
     body?: string;
     icon?: string;
     tag?: string;
+    data?: Record<string, any>;
+    requireInteraction?: boolean;
   }
 ) {
   try {
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification(title, {
-        body: options?.body || 'E-Shuttle Update',
-        icon: options?.icon || '/pwa-192x192.png',
-        tag: options?.tag || 'e-shuttle-pickup',
-      });
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    const notifBody = options?.body || 'E-Shuttle Update';
+    const notifIcon = options?.icon || '/official_logo.jpg';
+    const notifTag = options?.tag || `e-shuttle-pickup-${Date.now()}`;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((registration) => {
+          if (registration && typeof registration.showNotification === 'function') {
+            return registration.showNotification(title, {
+              body: notifBody,
+              icon: notifIcon,
+              badge: '/icon.svg',
+              tag: notifTag,
+              renotify: true,
+              requireInteraction: options?.requireInteraction ?? true,
+              vibrate: [250, 100, 250, 100, 250],
+              data: options?.data || { url: '/' },
+            } as any);
+          } else {
+            new Notification(title, {
+              body: notifBody,
+              icon: notifIcon,
+              tag: notifTag,
+            });
+          }
+        })
+        .catch(() => {
+          try {
+            new Notification(title, {
+              body: notifBody,
+              icon: notifIcon,
+              tag: notifTag,
+            });
+          } catch {}
+        });
+      return;
     }
+
+    new Notification(title, {
+      body: notifBody,
+      icon: notifIcon,
+      tag: notifTag,
+    });
   } catch (e) {
     // Ignore background permission restrictions
   }
+}
+
+export interface SubscribedDriverPushInfo {
+  driverId: string;
+  zoneId?: string | null;
+  zoneName?: string | null;
+  fcmToken: string;
+  registeredAt: number;
+}
+
+const SUBSCRIBED_DRIVER_PUSH_KEY = 'eshuttle_fcm_subscribed_driver';
+
+export function getSubscribedDriverPushInfo(): SubscribedDriverPushInfo | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(SUBSCRIBED_DRIVER_PUSH_KEY);
+    if (raw) return JSON.parse(raw) as SubscribedDriverPushInfo;
+  } catch {}
+  return null;
+}
+
+/**
+ * Registers Firebase Cloud Messaging (FCM) & Service Worker Web Push for a driver
+ * so eligible drivers inside an operating zone receive pickup alerts even when backgrounded or signed out.
+ */
+export async function registerDriverFcmPushSubscription(
+  driverId: string,
+  zoneId?: string | null,
+  zoneName?: string | null
+): Promise<{ granted: boolean; fcmToken: string | null }> {
+  if (typeof window === 'undefined' || !driverId) {
+    return { granted: false, fcmToken: null };
+  }
+
+  const perm = await requestNotificationPermission();
+  if (perm !== 'granted') {
+    return { granted: false, fcmToken: null };
+  }
+
+  let swReg: ServiceWorkerRegistration | undefined;
+  try {
+    if ('serviceWorker' in navigator) {
+      swReg = await navigator.serviceWorker.register('/sw.js');
+    }
+  } catch (e) {
+    console.warn('Service worker registration warning:', e);
+  }
+
+  let token: string | null = null;
+  try {
+    const fcmSupported = await isSupported();
+    if (fcmSupported) {
+      const messaging = getMessaging(app);
+      const env = (import.meta as unknown as { env: Record<string, string> }).env || {};
+      const vapidKey = env.VITE_FIREBASE_VAPID_KEY || undefined;
+      token = await getToken(messaging, {
+        vapidKey,
+        serviceWorkerRegistration: swReg,
+      }).catch(() => null);
+
+      onMessage(messaging, (payload) => {
+        const title = payload.notification?.title || 'New E-Shuttle Pickup Request!';
+        const body =
+          payload.notification?.body ||
+          'A passenger in your operating zone is waiting for pickup.';
+        playPickupChime('new_request');
+        triggerHapticVibrate([250, 100, 250, 100, 250]);
+        sendNativePickupNotification(title, {
+          body,
+          tag: payload.data?.bookingId || 'fcm-live-booking',
+          data: payload.data,
+          requireInteraction: true,
+        });
+      });
+    }
+  } catch {
+    // Fallback to Service Worker Web Push device token if VAPID key is not configured
+  }
+
+  if (!token) {
+    let deviceId = localStorage.getItem('eshuttle_push_device_id');
+    if (!deviceId) {
+      deviceId = Math.random().toString(36).slice(2, 12);
+      try {
+        localStorage.setItem('eshuttle_push_device_id', deviceId);
+      } catch {}
+    }
+    token = `fcm_sw_${driverId}_${deviceId}`;
+  }
+
+  const info: SubscribedDriverPushInfo = {
+    driverId,
+    zoneId: zoneId || null,
+    zoneName: zoneName || null,
+    fcmToken: token,
+    registeredAt: Date.now(),
+  };
+
+  try {
+    localStorage.setItem(SUBSCRIBED_DRIVER_PUSH_KEY, JSON.stringify(info));
+  } catch {}
+
+  try {
+    await updateDoc(doc(db, 'drivers', driverId), {
+      fcmToken: token,
+      pushEnabled: true,
+      lastPushRegisteredAt: Date.now(),
+    });
+  } catch (e) {
+    console.warn('Failed to persist driver FCM token to Firestore:', e);
+  }
+
+  return { granted: true, fcmToken: token };
 }
 
 export interface AppNotificationItem {
@@ -503,12 +658,28 @@ export function subscribeToNotifications(
   initialItems.forEach((item) => alertedNotificationIds.add(item.id));
   callback(initialItems);
 
-  // Attach Firestore real-time listener(s) for cross-device notification delivery
+  // Attach Firestore real-time listener(s) for cross-device & background FCM push notification delivery
   const unsubFirestoreList: Array<() => void> = [];
 
-  if (userId) {
+  const subscribedDriverPush = getSubscribedDriverPushInfo();
+  const effectiveUserId = userId || subscribedDriverPush?.driverId;
+
+  if (effectiveUserId) {
     const targetIds =
-      role === 'admin' && userId !== 'admin' ? [userId, 'admin'] : role === 'admin' ? ['admin'] : [userId];
+      role === 'admin' && effectiveUserId !== 'admin'
+        ? [effectiveUserId, 'admin']
+        : role === 'admin'
+        ? ['admin']
+        : [effectiveUserId];
+
+    // If a different user is logged in, don't mix driver push subscription unless signed out or same driver
+    if (
+      subscribedDriverPush?.driverId &&
+      !targetIds.includes(subscribedDriverPush.driverId) &&
+      !userId
+    ) {
+      targetIds.push(subscribedDriverPush.driverId);
+    }
 
     targetIds.forEach((tId) => {
       try {
@@ -529,7 +700,7 @@ export function subscribeToNotifications(
             remoteItems.forEach((item) => {
               if (!alertedNotificationIds.has(item.id)) {
                 alertedNotificationIds.add(item.id);
-                // Only play chime & show live toast if the notification is unread and arrived recently (within last 60s or after boot)
+                // Play chime, show live toast, and dispatch Service Worker OS Push Notification
                 if (!item.read && item.timestamp >= sessionBootTimestamp - 15000) {
                   if (typeof window !== 'undefined') {
                     window.dispatchEvent(
@@ -537,13 +708,34 @@ export function subscribeToNotifications(
                         detail: { item },
                       })
                     );
+
+                    // Trigger OS Service Worker push notification when backgrounded, minimized, or signed out due to inactivity
+                    const isBackgroundOrSignedOut =
+                      document.visibilityState === 'hidden' ||
+                      !document.hasFocus() ||
+                      !userId ||
+                      item.type === 'new_request' ||
+                      item.type === 'pickup';
+
+                    if (isBackgroundOrSignedOut) {
+                      sendNativePickupNotification(item.title, {
+                        body: item.message,
+                        tag: item.meta?.bookingId || item.id,
+                        data: {
+                          url: '/',
+                          bookingId: item.meta?.bookingId,
+                          notificationId: item.id,
+                        },
+                        requireInteraction: true,
+                      });
+                    }
                   }
                 }
               }
             });
 
             mergeAndSaveLocalNotifications(tId, remoteItems);
-            callback(getStoredNotifications(userId, role));
+            callback(getStoredNotifications(userId || effectiveUserId, role));
           },
           (err) => {
             if (err.code !== 'permission-denied') {

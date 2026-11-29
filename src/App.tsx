@@ -42,10 +42,9 @@ const MainAppContent: React.FC = () => {
   const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false);
   const tabHistoryRef = useRef<string[]>(['home']);
 
-  // Keep global Firestore real-time notification subscription active even on screens without a bell button (e.g. PENDING driver or SUSPENDED portal)
+  // Keep global Firestore & FCM real-time notification subscription active (even if a subscribed driver was auto-logged out due to inactivity)
   useEffect(() => {
-    if (!currentUser?.uid) return;
-    const unsub = subscribeToNotifications(currentUser.uid, role || undefined, () => {});
+    const unsub = subscribeToNotifications(currentUser?.uid, role || undefined, () => {});
     return () => unsub();
   }, [currentUser?.uid, role]);
 
