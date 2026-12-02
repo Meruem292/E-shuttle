@@ -1747,60 +1747,60 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       case 'logs':
       case 'audit':
         return {
-          title: 'Logs',
-          badge: 'AUDIT TRAIL',
-          subtitle: 'Real-time tracking of all CRUD events, state changes, and operations for backtracking',
+          title: 'Activity History',
+          badge: 'HISTORY',
+          subtitle: 'See who approved drivers, added pickup stops, or updated settings',
         };
       case 'users':
       case 'customers':
       case 'drivers':
         return {
-          title: 'Users',
-          badge: 'DIRECTORY',
-          subtitle: 'Unified account directory for users, shuttle drivers, approvals, and RFID access',
+          title: 'People',
+          badge: 'ACCOUNTS',
+          subtitle: 'Manage riders, shuttle drivers, approvals, and RFID cards',
         };
       case 'zones':
         return {
-          title: 'Zones',
-          badge: 'COVERAGE',
-          subtitle: 'Configure operational boundaries, active perimeters, and service coverage zones',
+          title: 'Service Areas',
+          badge: 'AREAS',
+          subtitle: 'Set where shuttles can pick up and drop off riders',
         };
       case 'stations':
         return {
-          title: 'Stations',
-          badge: 'STATIONS',
-          subtitle: 'Manage designated pick-up & drop-off station locations and catchments',
+          title: 'Pickup Stops',
+          badge: 'STOPS',
+          subtitle: 'Manage official pickup and drop-off stops on the map',
         };
       case 'rides':
         return {
-          title: 'Trips',
-          badge: 'TRANSIT LOG',
-          subtitle: 'Complete record of ongoing, completed, and cancelled transit trips',
+          title: 'All Trips',
+          badge: 'TRIPS',
+          subtitle: 'Check current, finished, and cancelled shuttle rides',
         };
       case 'ebikes':
         return {
-          title: 'Fleet',
-          badge: 'FLEET',
-          subtitle: 'Monitor vehicle status, operational readiness, maintenance, and GPS tracking',
+          title: 'Shuttles',
+          badge: 'SHUTTLES',
+          subtitle: 'Check shuttle status, battery, and live map location',
         };
       case 'incidents':
         return {
-          title: 'Incidents',
-          badge: 'SAFETY & DISPATCH',
-          subtitle: 'User & driver safety reports, breakdowns, and dispatch support',
+          title: 'Reports & Help',
+          badge: 'SUPPORT',
+          subtitle: 'View rider and driver safety reports and help requests',
         };
       case 'settings':
         return {
-          title: 'Settings',
-          badge: 'CONFIG',
-          subtitle: 'Configure driver search radius, system defaults, and operational parameters (Free Public Shuttle)',
+          title: 'App Rules',
+          badge: 'RULES',
+          subtitle: 'Change how far away drivers are matched and general app rules',
         };
       case 'default':
       default:
         return {
-          title: 'Dashboard',
+          title: 'Home',
           badge: 'ADMIN',
-          subtitle: 'Manage users, drivers, e-shuttles & pick-up dispatch',
+          subtitle: 'Overview of riders, drivers, shuttles, and live trips',
         };
     }
   };
@@ -1871,113 +1871,113 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         </div>
       </div>
 
-      {/* ACCOUNTS & SAFETY SUB-NAV PILLS */}
+      {/* PEOPLE & REPORTS SUB-NAV */}
       {['users', 'customers', 'drivers', 'incidents'].includes(currentTab) && (
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-1">
           <button
             onClick={() => setActiveTab('users')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'users' || currentTab === 'customers' || currentTab === 'drivers'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>User & Driver Accounts ({customersOnly.length + drivers.length})</span>
+            <Users className="w-4 h-4 shrink-0" />
+            <span className="tabular-nums">Users & Drivers ({customersOnly.length + drivers.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('incidents')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'incidents'
                 ? 'bg-rose-600 text-white shadow-md'
                 : 'bg-white border-2 border-rose-600 text-rose-700 hover:bg-rose-50'
             }`}
           >
-            <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Safety & Incident Reports ({incidentTickets.length})</span>
+            <ShieldAlert className="w-4 h-4 shrink-0" />
+            <span className="tabular-nums">Reports & Help ({incidentTickets.length})</span>
           </button>
         </div>
       )}
 
-      {/* OPERATIONS SUB-NAV PILLS */}
+      {/* SHUTTLES & STOPS SUB-NAV */}
       {['ebikes', 'stations', 'zones', 'rides'].includes(currentTab) && (
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-1">
           <button
             onClick={() => setActiveTab('ebikes')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'ebikes'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Cpu className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>E-Shuttle Fleet</span>
+            <Cpu className="w-4 h-4 shrink-0" />
+            <span>Shuttles</span>
           </button>
 
           <button
             onClick={() => setActiveTab('stations')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'stations'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Landmark className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Stations</span>
+            <Landmark className="w-4 h-4 shrink-0" />
+            <span>Pickup Stops</span>
           </button>
 
           <button
             onClick={() => setActiveTab('zones')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'zones'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Service Zones</span>
+            <Layers className="w-4 h-4 shrink-0" />
+            <span>Service Areas</span>
           </button>
 
           <button
             onClick={() => setActiveTab('rides')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'rides'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Route className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Trip History</span>
+            <Route className="w-4 h-4 shrink-0" />
+            <span>All Trips</span>
           </button>
         </div>
       )}
 
-      {/* SETTINGS & AUDIT LOGS SUB-NAV PILLS */}
+      {/* SETTINGS SUB-NAV */}
       {['settings', 'logs', 'audit'].includes(currentTab) && (
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-1">
           <button
             onClick={() => setActiveTab('settings')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'settings'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Dispatch Settings</span>
+            <Settings className="w-4 h-4 shrink-0" />
+            <span>App Rules</span>
           </button>
 
           <button
             onClick={() => setActiveTab('logs')}
-            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+            className={`min-h-[44px] px-3 sm:px-4 py-2 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'logs' || currentTab === 'audit'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <ClipboardList className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span>Audit & Activity Logs</span>
+            <ClipboardList className="w-4 h-4 shrink-0" />
+            <span>Activity History</span>
           </button>
         </div>
       )}
@@ -2042,29 +2042,105 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             </div>
           )}
 
-          {/* KPI Stat Cards Grid */}
+          {/* Quick Tasks Step 1-2-3 Strip */}
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 shadow-md space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-black text-[#0D47A1]">Quick Tasks</h2>
+                <p className="text-xs text-slate-600 font-medium">
+                  Start with these 3 simple checks to keep shuttles running smoothly.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTutorialInitialStep(0);
+                  setIsTutorialOpen(true);
+                }}
+                className="min-h-[40px] px-3 py-1.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0"
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Open Step Guide</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setUserTabRole(pendingDrivers.length > 0 ? 'PENDING' : 'DRIVERS');
+                  setActiveTab('users');
+                }}
+                className="min-h-[64px] text-left p-3 rounded-2xl border-2 border-[#0D47A1]/25 hover:border-[#0D47A1] bg-[#F8FAFC] hover:bg-[#E3F2FD]/40 transition-all flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold text-[#0D47A1]">Step 1 · Review Drivers</span>
+                  <div className="text-xs font-black text-[#0D47A1] mt-0.5 tabular-nums truncate">
+                    {pendingDrivers.length > 0
+                      ? `${pendingDrivers.length} waiting approval`
+                      : `${drivers.length} approved drivers`}
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#0D47A1] shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('incidents')}
+                className="min-h-[64px] text-left p-3 rounded-2xl border-2 border-[#0D47A1]/25 hover:border-rose-500 bg-[#F8FAFC] hover:bg-rose-50/40 transition-all flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold text-rose-700">Step 2 · Check Reports</span>
+                  <div className="text-xs font-black text-rose-800 mt-0.5 tabular-nums truncate">
+                    {incidentTickets.length > 0
+                      ? `${incidentTickets.length} open report${incidentTickets.length > 1 ? 's' : ''}`
+                      : 'All clear right now'}
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-rose-700 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('stations')}
+                className="min-h-[64px] text-left p-3 rounded-2xl border-2 border-[#0D47A1]/25 hover:border-[#0D47A1] bg-[#F8FAFC] hover:bg-[#E3F2FD]/40 transition-all flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold text-[#0D47A1]">Step 3 · Manage Stops</span>
+                  <div className="text-xs font-black text-[#0D47A1] mt-0.5 tabular-nums truncate">
+                    {activeBookings.length} active ride{activeBookings.length === 1 ? '' : 's'} now
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#0D47A1] shrink-0" />
+              </button>
+            </div>
+          </div>
+
+          {/* Summary Stat Cards Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
             <div
               onClick={() => {
                 setUserTabRole('ALL');
                 setActiveTab('users');
               }}
-              title="View all registered users and drivers"
+              title="Open Users & Drivers list"
               className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
               <div className="flex items-center justify-between gap-1 text-slate-500">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Users & Drivers</span>
+                <span className="text-[11px] font-bold text-[#0D47A1] truncate">Users & Drivers</span>
                 <Users className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
-              <div className="text-2xl font-black text-[#0D47A1] flex flex-wrap items-baseline gap-1.5">
+              <div className="text-2xl font-black text-[#0D47A1] flex flex-wrap items-baseline gap-1.5 tabular-nums">
                 <span>{customersOnly.length + drivers.length}</span>
                 {pendingDrivers.length > 0 && (
-                  <span className="text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-300">
-                    {pendingDrivers.length} Pending
+                  <span className="text-[10px] sm:text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-300">
+                    {pendingDrivers.length} Waiting
                   </span>
                 )}
               </div>
-              <p className="text-[10px] text-slate-500 font-medium truncate">{customersOnly.length} users • {drivers.length} drivers</p>
+              <p className="text-[11px] text-slate-500 font-medium truncate tabular-nums">
+                {customersOnly.length} riders · {drivers.length} drivers
+              </p>
             </div>
 
             <div
@@ -2072,60 +2148,62 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 setUserTabRole('DRIVERS');
                 setActiveTab('users');
               }}
-              title="View driver accounts and active statuses"
+              title="Open Drivers list"
               className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
               <div className="flex items-center justify-between gap-1 text-[#0D47A1]">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Active Drivers</span>
+                <span className="text-[11px] font-bold text-[#0D47A1] truncate">Drivers On Duty</span>
                 <Users className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
-              <div className="text-2xl font-black text-[#0D47A1] flex flex-wrap items-baseline gap-2">
-                <span>{drivers.length}</span>
+              <div className="text-2xl font-black text-[#0D47A1] flex flex-wrap items-baseline gap-2 tabular-nums">
+                <span>{onlineDrivers.length}</span>
               </div>
-              <p className="text-[10px] text-[#0D47A1] font-bold truncate">{onlineDrivers.length} Online Now</p>
+              <p className="text-[11px] text-slate-500 font-semibold truncate tabular-nums">
+                Out of {drivers.length} drivers
+              </p>
             </div>
 
             <div
               onClick={() => setActiveTab('incidents')}
-              title="View reported incident tickets and safety reports"
+              title="Open Reports & Help"
               className="bg-white border-2 border-rose-500 hover:bg-rose-50/50 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
               <div className="flex items-center justify-between gap-1 text-rose-700">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-rose-800 truncate">Incident Tickets</span>
+                <span className="text-[11px] font-bold text-rose-800 truncate">Open Reports</span>
                 <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-rose-700 flex flex-wrap items-baseline gap-2">
+              <div className="text-2xl font-black text-rose-700 flex flex-wrap items-baseline gap-2 tabular-nums">
                 <span>{incidentTickets.length}</span>
               </div>
-              <p className="text-[10px] text-rose-700 font-bold truncate">
-                Total Tickets
+              <p className="text-[11px] text-rose-700 font-semibold truncate">
+                Safety & help tickets
               </p>
             </div>
 
             <div
               onClick={() => setActiveTab('rides')}
-              title="View ongoing pick-up & drop-off trips"
+              title="View active rides"
               className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
               <div className="flex items-center justify-between gap-1 text-[#0D47A1]">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Ongoing Trips</span>
+                <span className="text-[11px] font-bold text-[#0D47A1] truncate">Active Rides</span>
                 <Route className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
-              <div className="text-2xl font-black text-[#0D47A1]">{activeBookings.length}</div>
-              <p className="text-[10px] text-slate-500 font-medium truncate">Trips in transit now</p>
+              <div className="text-2xl font-black text-[#0D47A1] tabular-nums">{activeBookings.length}</div>
+              <p className="text-[11px] text-slate-500 font-medium truncate">On the road now</p>
             </div>
 
             <div
               onClick={() => setActiveTab('rides')}
-              title="View completed trips archive"
+              title="View completed rides"
               className="col-span-2 sm:col-span-1 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
               <div className="flex items-center justify-between gap-1 text-[#0D47A1]">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Completed Trips</span>
+                <span className="text-[11px] font-bold text-[#0D47A1] truncate">Completed Rides</span>
                 <CheckCircle className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
-              <div className="text-2xl font-black text-[#0D47A1]">{completedBookings.length}</div>
-              <p className="text-[10px] text-slate-500 font-medium truncate">Total finished trips</p>
+              <div className="text-2xl font-black text-[#0D47A1] tabular-nums">{completedBookings.length}</div>
+              <p className="text-[11px] text-slate-500 font-medium truncate">Finished rides</p>
             </div>
           </div>
 
@@ -2133,12 +2211,11 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md overflow-hidden">
             <div className="min-w-0">
               <h2 className="text-sm font-black text-[#0D47A1] flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse shrink-0" />
                 <MapPin className="w-4 h-4 text-[#0D47A1] shrink-0" />
                 <span className="truncate">Live E-Shuttle & Driver Map</span>
               </h2>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Real-time GPS tracking of active drivers ({onlineDrivers.length} online) and e-shuttles
+              <p className="text-xs text-slate-500 font-medium mt-0.5 tabular-nums">
+                See active shuttles and drivers on duty right now ({onlineDrivers.length} on duty)
               </p>
             </div>
 
@@ -2149,28 +2226,28 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             />
           </div>
 
-          {/* Live Ongoing Rides Feed */}
+          {/* Live Active Rides Feed */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black text-[#0D47A1] flex items-center gap-2">
-                <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping" />
-                <span>Ongoing Trips ({activeBookings.length})</span>
+              <h2 className="text-sm font-black text-[#0D47A1] flex items-center gap-2 tabular-nums">
+                <Route className="w-4 h-4 text-[#0D47A1] shrink-0" />
+                <span>Active Rides ({activeBookings.length})</span>
               </h2>
               <button
                 onClick={() => setActiveTab('rides')}
-                title="View full list of pick-up and drop-off trips"
-                className="text-xs text-[#0D47A1] hover:text-[#1565C0] font-bold flex items-center gap-1"
+                title="View all trips"
+                className="min-h-[40px] px-2 text-xs text-[#0D47A1] hover:text-[#1565C0] font-bold flex items-center gap-1"
               >
-                <span>View All</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <span>See All Trips</span>
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
             {activeBookings.length === 0 ? (
               <div className="p-8 text-center text-slate-500 text-xs bg-white rounded-3xl border-2 border-[#0D47A1] space-y-1 shadow-md">
                 <Route className="w-6 h-6 text-[#0D47A1] mx-auto mb-2" />
-                <p className="font-bold text-[#0D47A1]">No Ongoing Trips Right Now</p>
-                <p className="text-[11px] text-slate-500 font-medium">New user pick-up requests and assigned trips will appear here.</p>
+                <p className="font-bold text-[#0D47A1]">No Active Rides Right Now</p>
+                <p className="text-xs text-slate-500 font-medium">New rider requests and active shuttle rides will show here.</p>
               </div>
             ) : (
               <div className="grid gap-3 min-w-0">
@@ -2182,32 +2259,40 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#0D47A1]/20 pb-2">
                       <div className="min-w-0 flex-1">
-                        <span className="inline-block text-[10px] font-extrabold text-[#0D47A1] uppercase tracking-wider bg-[#E3F2FD] px-2 py-0.5 rounded-full border border-[#0D47A1]">
-                          {booking.status}
+                        <span className="inline-block text-[10px] font-bold text-[#0D47A1] bg-[#E3F2FD] px-2.5 py-0.5 rounded-full border border-[#0D47A1]/40">
+                          {booking.status === 'SEARCHING'
+                            ? 'Looking for Shuttle'
+                            : booking.status === 'DRIVER_ASSIGNED' || booking.status === 'DRIVER_ARRIVING'
+                            ? 'Driver Coming'
+                            : booking.status === 'DRIVER_ARRIVED'
+                            ? 'Driver at Stop'
+                            : booking.status === 'RIDE_STARTED'
+                            ? 'On the Way'
+                            : booking.status}
                         </span>
-                        <h3 className="font-black text-sm text-[#0D47A1] mt-1 truncate">User: {booking.customerName}</h3>
-                        <p className="text-xs text-slate-500 font-medium truncate">Driver: {booking.driverName || 'Searching for driver...'}</p>
+                        <h3 className="font-black text-sm text-[#0D47A1] mt-1 truncate">Rider: {booking.customerName}</h3>
+                        <p className="text-xs text-slate-500 font-medium truncate">Driver: {booking.driverName || 'Finding a driver...'}</p>
                       </div>
                       <div className="text-right shrink-0">
                         <div className="flex flex-wrap items-center justify-end gap-1">
-                          <span className="inline-block text-[10px] font-extrabold text-white bg-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
-                            👥 {booking.passengerCount || 1} Pax
+                          <span className="inline-block text-[10px] font-bold text-white bg-[#0D47A1] px-2 py-0.5 rounded-full tabular-nums">
+                            {booking.passengerCount || 1} {(booking.passengerCount || 1) > 1 ? 'People' : 'Person'}
                           </span>
-                          <span className="inline-block text-[10px] font-extrabold text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
-                            Free Shuttle
+                          <span className="inline-block text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full">
+                            Free Ride
                           </span>
                         </div>
-                        <div className="text-[10px] text-slate-500 font-medium mt-1">{booking.distanceKm} km</div>
+                        <div className="text-[11px] text-slate-500 font-medium mt-1 tabular-nums">{booking.distanceKm} km</div>
                       </div>
                     </div>
 
-                    <div className="space-y-1 text-xs text-slate-700 min-w-0">
+                    <div className="space-y-1.5 text-xs text-slate-700 min-w-0">
                       <div className="flex items-start gap-2 min-w-0">
-                        <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">PICKUP</span>
+                        <span className="text-[10px] font-bold text-white bg-[#0D47A1] px-2 py-0.5 rounded shrink-0">Pickup</span>
                         <span className="truncate min-w-0 flex-1 font-medium">{booking.pickup?.address}</span>
                       </div>
                       <div className="flex items-start gap-2 min-w-0">
-                        <span className="text-[9px] font-mono font-bold text-white bg-[#1565C0] px-1.5 py-0.5 rounded uppercase shrink-0">DEST</span>
+                        <span className="text-[10px] font-bold text-white bg-[#1565C0] px-2 py-0.5 rounded shrink-0">Drop-off</span>
                         <span className="truncate min-w-0 flex-1 font-medium">{booking.destination?.address}</span>
                       </div>
                     </div>
@@ -2217,11 +2302,11 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             )}
           </div>
 
-          {/* Recent Activity Feed */}
+          {/* Recently Completed Rides */}
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md overflow-hidden">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">Recent Completed Trips</h3>
+            <h3 className="text-xs font-black text-[#0D47A1]">Recently Completed Rides</h3>
             {completedBookings.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">No completed trips recorded yet.</p>
+              <p className="text-xs text-slate-500">No finished rides recorded yet.</p>
             ) : (
               <div className="divide-y divide-[#0D47A1]/20">
                 {completedBookings.slice(0, 5).map((ride) => (
@@ -2233,17 +2318,17 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     <div className="space-y-0.5 min-w-0 flex-1">
                       <div className="font-bold text-[#0D47A1] flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                         <span className="truncate">{ride.customerName}</span>
-                        <span className="text-[10px] text-slate-500 font-normal truncate">→ {ride.driverName || 'Driver'}</span>
+                        <span className="text-[11px] text-slate-500 font-normal truncate">→ {ride.driverName || 'Driver'}</span>
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate min-w-0 w-full">
+                      <div className="text-[11px] text-slate-500 truncate min-w-0 w-full">
                         {ride.pickup?.address} to {ride.destination?.address}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-block text-[9px] sm:text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 uppercase">
-                        COMPLETED
+                      <span className="inline-block text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        Finished
                       </span>
-                      <div className="text-[9px] text-slate-400 mt-0.5">{formatDate(ride.createdAt)}</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5 tabular-nums">{formatDate(ride.createdAt)}</div>
                     </div>
                   </div>
                 ))}
@@ -3246,58 +3331,60 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           MODAL 1: CUSTOMER PROFILE & RIDE HISTORY
          ========================================================================= */}
       {selectedCustomer && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 max-w-lg w-full shadow-2xl space-y-4 max-h-[85vh] flex flex-col text-[#0D47A1]">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl max-w-lg w-full shadow-2xl max-h-[88vh] flex flex-col overflow-hidden text-[#0D47A1]">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-bold text-sm shadow-sm">
+            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-[#0D47A1]/20 px-4 sm:px-5 pt-4 sm:pt-5 pb-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
                   {selectedCustomer.fullName?.charAt(0) || 'U'}
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-[#0D47A1]">{selectedCustomer.fullName}</h3>
-                  <p className="text-[10px] text-slate-500 font-medium">{selectedCustomer.email} • {selectedCustomer.phone}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-[#0D47A1] truncate">{selectedCustomer.fullName}</h3>
+                  <p className="text-[11px] text-slate-500 font-medium truncate">{selectedCustomer.email} · {selectedCustomer.phone}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedCustomer(null)}
-                className="text-slate-400 hover:text-[#0D47A1] p-1 rounded-lg bg-[#E3F2FD] text-xs font-bold"
+                className="min-h-[36px] min-w-[36px] text-slate-500 hover:text-[#0D47A1] rounded-xl bg-[#E3F2FD] text-xs font-bold flex items-center justify-center shrink-0"
+                aria-label="Close"
               >
                 ✕
               </button>
             </div>
 
-            {/* Ride History */}
-            <div className="flex-1 overflow-y-auto space-y-3">
-              <div className="text-xs font-bold uppercase text-slate-500">
-                Pick-up & Drop-off History ({allBookings.filter((b) => b.customerId === selectedCustomer.uid).length} Trips)
+            {/* Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-3">
+              <div className="text-xs font-bold text-slate-500 tabular-nums">
+                Ride History ({allBookings.filter((b) => b.customerId === selectedCustomer.uid).length} Trips)
               </div>
 
               {allBookings.filter((b) => b.customerId === selectedCustomer.uid).length === 0 ? (
-                <p className="text-xs text-slate-500 italic">No trips recorded for this user yet.</p>
+                <p className="text-xs text-slate-500">No trips recorded for this rider yet.</p>
               ) : (
                 <div className="space-y-2">
                   {allBookings
                     .filter((b) => b.customerId === selectedCustomer.uid)
                     .map((ride) => (
                       <div key={ride.id} className="bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/30 text-xs space-y-1.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                               ride.status === 'COMPLETED'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-[#E3F2FD] text-[#0D47A1] font-bold border border-[#0D47A1]'
+                                : 'bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1]/40'
                             }`}
                           >
                             {ride.status}
                           </span>
-                          <span className="text-[10px] text-slate-400">{formatDate(ride.createdAt)}</span>
+                          <span className="text-[10px] text-slate-400 tabular-nums">{formatDate(ride.createdAt)}</span>
                         </div>
                         <div className="text-[#0D47A1] font-medium truncate">
                           {ride.pickup?.address} → {ride.destination?.address}
                         </div>
-                        <div className="text-[10px] text-slate-500">
-                          Assigned Driver: <strong className="text-[#0D47A1]">{ride.driverName || 'N/A'}</strong>
+                        <div className="text-[11px] text-slate-500">
+                          Driver: <strong className="text-[#0D47A1]">{ride.driverName || 'N/A'}</strong>
                         </div>
                       </div>
                     ))}
@@ -3305,9 +3392,10 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               )}
             </div>
 
-            {/* Footer Actions */}
-            <div className="pt-2 border-t border-[#0D47A1]/20 flex flex-wrap justify-between items-center gap-2">
+            {/* Pinned Footer Actions */}
+            <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-[#0D47A1]/20 bg-slate-50/90 flex flex-wrap justify-between items-center gap-2">
               <button
+                type="button"
                 onClick={() => {
                   setDeleteConfirmTarget({
                     id: selectedCustomer.uid,
@@ -3316,28 +3404,29 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     email: selectedCustomer.email,
                   });
                 }}
-                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold uppercase flex items-center gap-1 transition-colors"
+                className="min-h-[44px] px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
                 title="Permanently remove user account from database"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Delete Account</span>
               </button>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] text-slate-400 truncate max-w-[140px]">UID: {selectedCustomer.uid}</span>
                 {selectedCustomer.accountStatus === 'SUSPENDED' ? (
                   <button
+                    type="button"
                     onClick={() => handleUpdateCustomerStatus(selectedCustomer.uid, 'APPROVED')}
                     title="Reactivate user account"
-                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl uppercase shadow-sm"
+                    className="min-h-[44px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-sm"
                   >
                     Reactivate Account
                   </button>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => setSuspendModalData({ type: 'customer', id: selectedCustomer.uid, name: selectedCustomer.fullName })}
                     title="Suspend user account"
-                    className="px-3 py-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 font-bold text-xs rounded-xl uppercase"
+                    className="min-h-[44px] px-3.5 py-2 bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 font-bold text-xs rounded-xl"
                   >
                     Suspend Account
                   </button>
@@ -3352,262 +3441,268 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           MODAL 2: DRIVER PROFILE & EARNINGS / RIDE HISTORY
          ========================================================================= */}
       {selectedDriverModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 max-w-lg w-full shadow-2xl space-y-4 max-h-[85vh] flex flex-col text-[#0D47A1]">
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-bold text-sm shadow-sm">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl max-w-lg w-full shadow-2xl max-h-[88vh] flex flex-col overflow-hidden text-[#0D47A1]">
+            {/* Pinned Header */}
+            <div className="shrink-0 flex items-center justify-between gap-2 border-b border-[#0D47A1]/20 px-4 sm:px-5 pt-4 sm:pt-5 pb-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
                   {selectedDriverModal.fullName?.charAt(0) || 'D'}
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-[#0D47A1]">{selectedDriverModal.fullName}</h3>
-                  <p className="text-[10px] text-slate-500 font-medium">{selectedDriverModal.email} • {selectedDriverModal.phone}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-[#0D47A1] truncate">{selectedDriverModal.fullName}</h3>
+                  <p className="text-[11px] text-slate-500 font-medium truncate">{selectedDriverModal.email} · {selectedDriverModal.phone}</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedDriverModal(null)}
-                className="text-slate-400 hover:text-[#0D47A1] p-1 rounded-lg bg-[#E3F2FD] text-xs font-bold"
+                className="min-h-[36px] min-w-[36px] text-slate-500 hover:text-[#0D47A1] rounded-xl bg-[#E3F2FD] text-xs font-bold flex items-center justify-center shrink-0"
+                aria-label="Close"
               >
                 ✕
               </button>
             </div>
 
-            {/* Driver Specs & Zone Assignment */}
-            <div className="grid grid-cols-2 gap-2 text-xs bg-[#F8FAFC] p-3 rounded-2xl border border-[#0D47A1]/30">
-              <div>
-                <span className="text-[10px] text-slate-500 font-bold uppercase block">Vehicle Info</span>
-                <span className="text-[#0D47A1] font-bold">{sanitizeVehicleInfo(selectedDriverModal.vehicleInfo)}</span>
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-500 font-bold uppercase block">RFID Card ID</span>
-                <span className="font-mono text-[#0D47A1] font-bold">
-                  {selectedDriverModal.rfidCardUid || 'None Linked'}
-                </span>
-              </div>
-              <div className="col-span-2 pt-1 border-t border-slate-200">
-                <span className="text-[10px] text-slate-500 font-bold uppercase block mb-1">Assigned Operational Zone</span>
-                <select
-                  value={selectedDriverModal.zoneId || ''}
-                  onChange={(e) => handleUpdateDriverZone(selectedDriverModal.uid, e.target.value)}
-                  className="w-full p-2 bg-white border border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none"
-                >
-                  <option value="">-- No Zone Assigned --</option>
-                  {zones.map((z) => (
-                    <option key={z.id} value={z.id}>
-                      {z.name} ({z.code})
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  Driver will only receive booking requests generated within this zone.
-                </p>
-              </div>
-            </div>
-
-            {/* DRIVER'S LICENSE CARD VALIDATION SECTION */}
-            <div className="bg-[#F8FAFC] p-3.5 rounded-2xl border-2 border-[#0D47A1]/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <CreditCard className="w-4 h-4 text-[#0D47A1]" />
-                  <span className="text-xs font-black text-[#0D47A1] uppercase tracking-wider">
-                    Driver's License Card Validation
+            {/* Single Scrollable Body (Specs + License/OCR + Ride History) */}
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-3.5">
+              {/* Driver Specs & Area Assignment */}
+              <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#F8FAFC] p-3 rounded-2xl border border-[#0D47A1]/30">
+                <div className="min-w-0">
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Assigned Shuttle</span>
+                  <span className="text-[#0D47A1] font-bold block truncate">{sanitizeVehicleInfo(selectedDriverModal.vehicleInfo)}</span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">RFID Card ID</span>
+                  <span className="font-mono text-[#0D47A1] font-bold block truncate">
+                    {selectedDriverModal.rfidCardUid || 'None Linked'}
                   </span>
                 </div>
+                <div className="col-span-2 pt-2 border-t border-slate-200 min-w-0">
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block mb-1">Assigned Service Area</span>
+                  <select
+                    value={selectedDriverModal.zoneId || ''}
+                    onChange={(e) => handleUpdateDriverZone(selectedDriverModal.uid, e.target.value)}
+                    className="w-full min-h-[40px] p-2 bg-white border border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none"
+                  >
+                    <option value="">-- No Area Assigned --</option>
+                    {zones.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name} ({z.code})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Driver will only receive ride requests from this service area.
+                  </p>
+                </div>
+              </div>
+
+              {/* DRIVER'S LICENSE CARD CHECK SECTION */}
+              <div className="bg-[#F8FAFC] p-3.5 rounded-2xl border-2 border-[#0D47A1]/30 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <CreditCard className="w-4 h-4 text-[#0D47A1] shrink-0" />
+                    <span className="text-xs font-black text-[#0D47A1] truncate">
+                      Driver&apos;s License Check
+                    </span>
+                  </div>
+                  {selectedDriverModal.driverLicenseCardUrl ? (
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0 whitespace-nowrap">
+                      Photo Uploaded
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 shrink-0 whitespace-nowrap">
+                      Pending Upload
+                    </span>
+                  )}
+                </div>
+
+                {selectedDriverModal.driverLicenseNumber && (
+                  <div className="text-xs flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500 font-bold">License Number:</span>
+                    <span className="font-mono font-bold text-[#0D47A1]">
+                      {selectedDriverModal.driverLicenseNumber}
+                    </span>
+                  </div>
+                )}
+
                 {selectedDriverModal.driverLicenseCardUrl ? (
-                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    Photo Uploaded
-                  </span>
+                  <div className="space-y-2">
+                    <div
+                      onClick={() => setLicensePreviewUrl(selectedDriverModal.driverLicenseCardUrl || null)}
+                      className="relative w-full h-36 sm:h-40 bg-slate-200 rounded-xl overflow-hidden border-2 border-[#0D47A1] cursor-pointer group shadow-sm"
+                    >
+                      <img
+                        src={selectedDriverModal.driverLicenseCardUrl}
+                        alt="Driver License Card"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      />
+                      <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-1">
+                        <Eye className="w-4 h-4" />
+                        <span>Tap to Enlarge Card</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setLicensePreviewUrl(selectedDriverModal.driverLicenseCardUrl || null)}
+                        className="flex-1 min-w-[120px] min-h-[44px] py-2 px-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 text-[#0D47A1] border border-[#0D47A1] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                      >
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>View Full Card</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={adminOcrScanning}
+                        onClick={async () => {
+                          if (!selectedDriverModal.driverLicenseCardUrl) return;
+                          setAdminOcrScanning(true);
+                          setAdminOcrProgress(10);
+                          setAdminOcrResult(null);
+                          try {
+                            const res = await verifyDriverLicenseImage(
+                              selectedDriverModal.driverLicenseCardUrl,
+                              (_status, progress) => setAdminOcrProgress(progress)
+                            );
+                            setAdminOcrResult(res);
+                          } catch (err) {
+                            console.error('OCR Pre-check failed:', err);
+                          } finally {
+                            setAdminOcrScanning(false);
+                          }
+                        }}
+                        className="flex-1 min-w-[120px] min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {adminOcrScanning ? (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 animate-spin shrink-0" />
+                            <span className="tabular-nums">Checking ({adminOcrProgress}%)</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>Run OCR Check</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {adminOcrResult && (
+                      <div
+                        className={`p-2.5 rounded-xl border text-xs space-y-1.5 animate-in fade-in ${
+                          adminOcrResult.isOfficialLTO
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                            : 'bg-amber-50 border-amber-300 text-amber-900'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 font-bold">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {adminOcrResult.isOfficialLTO ? (
+                              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                            )}
+                            <span className="leading-tight">
+                              {adminOcrResult.isOfficialLTO
+                                ? 'Official LTO License Confirmed'
+                                : 'Manual Review Recommended'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-white/80 border border-current shrink-0 tabular-nums">
+                            {adminOcrResult.confidence}% Score
+                          </span>
+                        </div>
+
+                        {adminOcrResult.detectedLicenseNumber && (
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 bg-white/80 p-1.5 rounded-lg border border-slate-200 text-[11px]">
+                            <span className="font-semibold text-slate-600">Card OCR Number:</span>
+                            <span className="font-mono font-black text-[#0D47A1]">
+                              {adminOcrResult.detectedLicenseNumber}
+                            </span>
+                            {selectedDriverModal.driverLicenseNumber !== adminOcrResult.detectedLicenseNumber && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!adminOcrResult.detectedLicenseNumber) return;
+                                  await updateDoc(doc(db, 'drivers', selectedDriverModal.uid), {
+                                    driverLicenseNumber: adminOcrResult.detectedLicenseNumber,
+                                  });
+                                  setSelectedDriverModal({
+                                    ...selectedDriverModal,
+                                    driverLicenseNumber: adminOcrResult.detectedLicenseNumber,
+                                  });
+                                }}
+                                className="min-h-[30px] text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded font-bold hover:bg-emerald-700 shrink-0"
+                              >
+                                Sync Number
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="text-[11px] text-slate-600 flex flex-wrap gap-1 items-center">
+                          <span className="font-semibold">Security Markers:</span>
+                          {adminOcrResult.matchedKeywords.length > 0 ? (
+                            adminOcrResult.matchedKeywords.map((kw) => (
+                              <span
+                                key={kw}
+                                className="bg-white/90 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200 text-[10px] font-bold"
+                              >
+                                ✓ {kw}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="italic text-slate-500">None detected</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 ) : (
-                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-                    Pending Upload
-                  </span>
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 font-medium text-center space-y-1">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 mx-auto" />
+                    <p className="font-bold">No Driver&apos;s License Card uploaded yet</p>
+                    <p className="text-[11px] text-amber-700">
+                      This driver signed up before the license photo check was added.
+                    </p>
+                  </div>
                 )}
               </div>
 
-              {selectedDriverModal.driverLicenseNumber && (
-                <div className="text-xs">
-                  <span className="text-[10px] text-slate-500 font-bold uppercase">License Number: </span>
-                  <span className="font-mono font-bold text-[#0D47A1]">
-                    {selectedDriverModal.driverLicenseNumber}
-                  </span>
+              {/* Completed Rides History */}
+              <div className="space-y-2.5 pt-1">
+                <div className="text-xs font-bold text-slate-500 tabular-nums">
+                  Completed Trips ({allBookings.filter((b) => b.driverId === selectedDriverModal.uid).length})
                 </div>
-              )}
 
-              {selectedDriverModal.driverLicenseCardUrl ? (
-                <div className="space-y-1.5">
-                  <div
-                    onClick={() => setLicensePreviewUrl(selectedDriverModal.driverLicenseCardUrl || null)}
-                    className="relative w-full h-40 bg-slate-200 rounded-xl overflow-hidden border-2 border-[#0D47A1] cursor-pointer group shadow-sm"
-                  >
-                    <img
-                      src={selectedDriverModal.driverLicenseCardUrl}
-                      alt="Driver License Card"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                    />
-                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-1">
-                      <Eye className="w-4 h-4" />
-                      <span>Click to Enlarge License Card</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setLicensePreviewUrl(selectedDriverModal.driverLicenseCardUrl || null)}
-                      className="py-1.5 px-2 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 text-[#0D47A1] border border-[#0D47A1] rounded-xl text-[10px] font-bold uppercase flex items-center justify-center gap-1 transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>View Full Card</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={adminOcrScanning}
-                      onClick={async () => {
-                        if (!selectedDriverModal.driverLicenseCardUrl) return;
-                        setAdminOcrScanning(true);
-                        setAdminOcrProgress(10);
-                        setAdminOcrResult(null);
-                        try {
-                          const res = await verifyDriverLicenseImage(
-                            selectedDriverModal.driverLicenseCardUrl,
-                            (_status, progress) => setAdminOcrProgress(progress)
-                          );
-                          setAdminOcrResult(res);
-                        } catch (err) {
-                          console.error('OCR Pre-check failed:', err);
-                        } finally {
-                          setAdminOcrScanning(false);
-                        }
-                      }}
-                      className="py-1.5 px-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[10px] font-bold uppercase flex items-center justify-center gap-1 shadow-sm transition-colors disabled:opacity-50"
-                    >
-                      {adminOcrScanning ? (
-                        <>
-                          <Sparkles className="w-3.5 h-3.5 animate-spin" />
-                          <span>Scanning ({adminOcrProgress}%)</span>
-                        </>
-                      ) : (
-                        <>
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Run OCR Pre-Check</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {adminOcrResult && (
-                    <div
-                      className={`p-2.5 rounded-xl border text-xs space-y-1.5 animate-in fade-in ${
-                        adminOcrResult.isOfficialLTO
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                          : 'bg-amber-50 border-amber-300 text-amber-900'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-bold">
-                        <div className="flex items-center gap-1">
-                          {adminOcrResult.isOfficialLTO ? (
-                            <CheckCircle className="w-4 h-4 text-emerald-600" />
-                          ) : (
-                            <AlertTriangle className="w-4 h-4 text-amber-600" />
-                          )}
-                          <span>
-                            {adminOcrResult.isOfficialLTO
-                              ? 'Official LTO License Confirmed'
-                              : 'Manual Review Recommended'}
-                          </span>
+                {allBookings.filter((b) => b.driverId === selectedDriverModal.uid).length === 0 ? (
+                  <p className="text-xs text-slate-500">No completed trips recorded for this driver yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {allBookings
+                      .filter((b) => b.driverId === selectedDriverModal.uid)
+                      .map((ride) => (
+                        <div key={ride.id} className="bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/30 text-xs space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#0D47A1] truncate">Rider: {ride.customerName}</span>
+                            <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">{formatDate(ride.createdAt)}</span>
+                          </div>
+                          <div className="text-slate-600 text-[11px] truncate">
+                            {ride.pickup?.address} → {ride.destination?.address}
+                          </div>
                         </div>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full font-extrabold bg-white/80 border border-current">
-                          {adminOcrResult.confidence}% Score
-                        </span>
-                      </div>
-
-                      {adminOcrResult.detectedLicenseNumber && (
-                        <div className="flex items-center justify-between bg-white/80 p-1.5 rounded-lg border border-slate-200 text-[11px]">
-                          <span className="font-semibold text-slate-600">Card OCR Number:</span>
-                          <span className="font-mono font-black text-[#0D47A1]">
-                            {adminOcrResult.detectedLicenseNumber}
-                          </span>
-                          {selectedDriverModal.driverLicenseNumber !== adminOcrResult.detectedLicenseNumber && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (!adminOcrResult.detectedLicenseNumber) return;
-                                await updateDoc(doc(db, 'drivers', selectedDriverModal.uid), {
-                                  driverLicenseNumber: adminOcrResult.detectedLicenseNumber,
-                                });
-                                setSelectedDriverModal({
-                                  ...selectedDriverModal,
-                                  driverLicenseNumber: adminOcrResult.detectedLicenseNumber,
-                                });
-                              }}
-                              className="text-[9px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold uppercase hover:bg-emerald-700"
-                            >
-                              Sync Number
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="text-[10px] text-slate-600 flex flex-wrap gap-1 items-center">
-                        <span className="font-semibold">Security Markers:</span>
-                        {adminOcrResult.matchedKeywords.length > 0 ? (
-                          adminOcrResult.matchedKeywords.map((kw) => (
-                            <span
-                              key={kw}
-                              className="bg-white/90 text-slate-700 px-1 py-0.5 rounded border border-slate-200 text-[9px] font-bold"
-                            >
-                              ✓ {kw}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="italic text-slate-400">None detected</span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 font-medium text-center space-y-1">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 mx-auto" />
-                  <p className="font-bold">No Driver's License Card uploaded yet</p>
-                  <p className="text-[10px] text-amber-700">
-                    The driver registered prior to the license card requirement.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Ride History */}
-            <div className="flex-1 overflow-y-auto space-y-3">
-              <div className="text-xs font-bold uppercase text-slate-500">
-                Completed Trips ({allBookings.filter((b) => b.driverId === selectedDriverModal.uid).length})
+                      ))}
+                  </div>
+                )}
               </div>
-
-              {allBookings.filter((b) => b.driverId === selectedDriverModal.uid).length === 0 ? (
-                <p className="text-xs text-slate-500 italic">No completed trips recorded for this driver yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {allBookings
-                    .filter((b) => b.driverId === selectedDriverModal.uid)
-                    .map((ride) => (
-                      <div key={ride.id} className="bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/30 text-xs space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#0D47A1]">User: {ride.customerName}</span>
-                          <span className="text-[10px] text-slate-400">{formatDate(ride.createdAt)}</span>
-                        </div>
-                        <div className="text-slate-600 text-[11px]">
-                          {ride.pickup?.address} → {ride.destination?.address}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )}
             </div>
 
-            {/* Footer */}
-            <div className="pt-2 border-t border-[#0D47A1]/20 flex flex-wrap justify-between items-center gap-2">
+            {/* Pinned Footer Actions */}
+            <div className="shrink-0 px-4 sm:px-5 py-3 border-t border-[#0D47A1]/20 bg-slate-50/90 flex flex-wrap justify-between items-center gap-2">
               <button
+                type="button"
                 onClick={() => {
                   setDeleteConfirmTarget({
                     id: selectedDriverModal.uid,
@@ -3616,32 +3711,34 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     email: selectedDriverModal.email,
                   });
                 }}
-                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold uppercase flex items-center gap-1 transition-colors"
+                className="min-h-[44px] px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
                 title="Permanently remove driver account from database"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Delete Account</span>
               </button>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => {
                     setRfidModalDriver(selectedDriverModal);
                     setModalRfidInput(latestScannedRfid?.rfidUid || selectedDriverModal.rfidCardUid || '');
                     setSelectedDriverModal(null);
                   }}
                   title="Pair an RFID card to this driver account"
-                  className="px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold uppercase flex items-center gap-1 shadow-sm"
+                  className="min-h-[44px] px-3 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm whitespace-nowrap"
                 >
-                  <CreditCard className="w-3.5 h-3.5 text-[#90CAF9]" />
+                  <CreditCard className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
                   <span>Link RFID Card</span>
                 </button>
 
                 {selectedDriverModal.accountStatus === 'APPROVED' && (
                   <button
+                    type="button"
                     onClick={() => setSuspendModalData({ type: 'driver', id: selectedDriverModal.uid, name: selectedDriverModal.fullName })}
                     title="Suspend driver privileges"
-                    className="px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold text-xs rounded-xl uppercase"
+                    className="min-h-[44px] px-3 py-2 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold text-xs rounded-xl whitespace-nowrap"
                   >
                     Suspend
                   </button>

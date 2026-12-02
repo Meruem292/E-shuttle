@@ -110,8 +110,8 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
                 <Bell className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
-                <span className="inline-block text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-md bg-slate-950 text-amber-400">
-                  Incoming Dispatch Alert
+                <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-950 text-amber-400">
+                  New Ride Request
                 </span>
                 <h3 className="text-base sm:text-lg font-black text-slate-950 leading-tight mt-0.5 truncate">
                   {notification.title}
@@ -123,8 +123,8 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
               <button
                 type="button"
                 onClick={toggleSound}
-                title={isSoundMuted ? 'Unmute pickup chime' : 'Mute pickup chime'}
-                className="w-9 h-9 rounded-xl bg-slate-950/15 hover:bg-slate-950/25 flex items-center justify-center text-slate-950 transition-colors"
+                title={isSoundMuted ? 'Turn on alert sound' : 'Mute alert sound'}
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-950/15 hover:bg-slate-950/25 flex items-center justify-center text-slate-950 transition-colors"
               >
                 {isSoundMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
               </button>
@@ -132,40 +132,40 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
                 type="button"
                 onClick={onDismiss}
                 title="Close alert"
-                className="w-9 h-9 rounded-xl bg-slate-950/15 hover:bg-slate-950/25 flex items-center justify-center text-slate-950 transition-colors"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-slate-950/15 hover:bg-slate-950/25 flex items-center justify-center text-slate-950 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
           </div>
 
-          {/* Center Giant Request & Passenger Counters */}
+          {/* Center Giant Request & Rider Counters */}
           <div className="p-4 sm:p-5 space-y-3.5 sm:space-y-4 overflow-y-auto">
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-center shadow-xs">
-                <p className="text-[10px] font-black uppercase tracking-widest text-amber-800">
+                <p className="text-[11px] font-bold text-amber-900">
                   Waiting Requests
                 </p>
-                <p className="text-4xl sm:text-5xl font-black text-slate-950 leading-none mt-1">
+                <p className="text-4xl sm:text-5xl font-black text-slate-950 leading-none mt-1 tabular-nums">
                   {reqCount}
                 </p>
                 <p className="text-xs font-extrabold text-amber-900 mt-1">
-                  {reqCount === 1 ? 'Pickup Booking' : 'Pickup Bookings'}
+                  {reqCount === 1 ? 'Ride Waiting' : 'Rides Waiting'}
                 </p>
               </div>
 
               <div className="bg-blue-50 border-2 border-blue-300 rounded-2xl p-3.5 text-center shadow-xs">
-                <p className="text-[10px] font-black uppercase tracking-widest text-[#0D47A1]">
-                  Total Passengers
+                <p className="text-[11px] font-bold text-[#0D47A1]">
+                  Total Riders
                 </p>
                 <div className="flex items-center justify-center gap-1.5 mt-1">
                   <Users className="w-6 h-6 text-[#0D47A1]" />
-                  <p className="text-4xl sm:text-5xl font-black text-[#0D47A1] leading-none">
+                  <p className="text-4xl sm:text-5xl font-black text-[#0D47A1] leading-none tabular-nums">
                     {paxCount}
                   </p>
                 </div>
                 <p className="text-xs font-extrabold text-blue-900 mt-1">
-                  {paxCount === 1 ? 'Passenger Waiting' : 'Passengers Waiting'}
+                  {paxCount === 1 ? 'Person Waiting' : 'People Waiting'}
                 </p>
               </div>
             </div>
@@ -188,12 +188,12 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
                         <span className="text-xs sm:text-sm font-black text-slate-900 truncate">
                           {item.customerName}
                         </span>
-                        <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-md bg-blue-100 text-[#0D47A1] border border-blue-200">
-                          👥 {item.passengerCount} {item.passengerCount > 1 ? 'Pax' : 'Person'}
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 text-[#0D47A1] border border-blue-200">
+                          {item.passengerCount} {item.passengerCount === 1 ? 'Person' : 'People'}
                         </span>
                         {item.distanceKm !== undefined && (
-                          <span className="text-[10px] font-bold text-slate-500">
-                            • {item.distanceKm} km
+                          <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                            · {item.distanceKm} km
                           </span>
                         )}
                       </div>
@@ -219,9 +219,9 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
                           item.onAccept?.();
                           onDismiss();
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-[#0D47A1] hover:bg-[#1565C0] disabled:bg-slate-300 disabled:text-slate-500 text-white font-black text-xs uppercase tracking-wider shadow-sm transition-all shrink-0 cursor-pointer"
+                        className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-300 disabled:text-slate-500 text-white font-black text-xs shadow-sm transition-all shrink-0 cursor-pointer"
                       >
-                        {item.canAccept === false ? 'Full' : 'Accept'}
+                        {item.canAccept === false ? 'Shuttle Full' : 'Accept Ride'}
                       </button>
                     )}
                   </div>
@@ -238,7 +238,7 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
                     notification.onAction?.();
                     onDismiss();
                   }}
-                  className="flex-1 py-3.5 px-5 bg-[#0D47A1] hover:bg-[#1565C0] active:scale-[0.99] text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg shadow-blue-900/25 transition-all cursor-pointer text-center"
+                  className="flex-1 min-h-[48px] py-3 px-5 bg-[#0D47A1] hover:bg-[#1565C0] active:scale-[0.99] text-white font-black text-sm rounded-2xl shadow-lg shadow-blue-900/25 transition-all cursor-pointer text-center"
                 >
                   {notification.actionLabel}
                 </button>
@@ -246,9 +246,9 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
               <button
                 type="button"
                 onClick={onDismiss}
-                className="py-3.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs uppercase tracking-wider rounded-2xl transition-colors cursor-pointer text-center"
+                className="min-h-[48px] py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-2xl transition-colors cursor-pointer text-center"
               >
-                View All ({reqCount})
+                See All ({reqCount})
               </button>
             </div>
           </div>

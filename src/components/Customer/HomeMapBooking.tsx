@@ -947,14 +947,13 @@ export const HomeMapBooking: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            {/* Online Drivers & Stations Badge */}
+            {/* Online Drivers & Stations Indicator */}
             <div
-              title="E-Shuttles currently active in service"
+              title="E-Shuttles ready to pick you up"
               className="flex items-center gap-1 sm:gap-1.5 bg-white/95 border-2 border-[#0D47A1] backdrop-blur-md px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[#0D47A1] text-[10px] sm:text-xs font-bold shadow-lg whitespace-nowrap"
             >
-              <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping shrink-0"></span>
-              <span className="hidden sm:inline">{displayOnlineDrivers.length} Shuttles Active</span>
-              <span className="sm:hidden">{displayOnlineDrivers.length} Active</span>
+              <span className="hidden sm:inline">{displayOnlineDrivers.length} Shuttles Ready</span>
+              <span className="sm:hidden">{displayOnlineDrivers.length} Ready</span>
             </div>
 
             {/* Notification Bell Button */}
@@ -1005,12 +1004,12 @@ export const HomeMapBooking: React.FC = () => {
           <button
             onClick={handleUseCurrentGpsLocation}
             disabled={isLocatingGps}
-            title="Pin My Current Phone GPS Location"
-            className="absolute right-4 top-20 z-20 bg-white hover:bg-[#0D47A1] hover:text-white border-2 border-[#0D47A1] text-[#0D47A1] px-3.5 py-2 rounded-2xl shadow-xl backdrop-blur flex items-center gap-2 active:scale-95 transition-all group"
+            title="Use my current location"
+            className="absolute right-3 sm:right-4 top-20 z-20 min-h-[44px] bg-white hover:bg-[#0D47A1] hover:text-white border-2 border-[#0D47A1] text-[#0D47A1] px-3.5 py-2 rounded-2xl shadow-xl backdrop-blur flex items-center gap-2 active:scale-95 transition-all group"
           >
             <Crosshair className="w-4 h-4 text-[#0D47A1] group-hover:text-white transition-colors" />
-            <span className="text-[10px] font-extrabold uppercase tracking-wider">
-              {isLocatingGps ? 'Locating...' : 'GPS Pin'}
+            <span className="text-xs font-extrabold tracking-tight">
+              {isLocatingGps ? 'Finding...' : 'My Location'}
             </span>
           </button>
         )}
@@ -1018,37 +1017,37 @@ export const HomeMapBooking: React.FC = () => {
 
       {/* ACTIVE RIDE DISPLAY SHEET (When customer has active booking) */}
       {activeBooking ? (
-        <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-4 pb-2">
-          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-5 shadow-2xl text-[#0D47A1] animate-in slide-in-from-bottom duration-300">
+        <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-3 sm:px-4 pb-2">
+          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 shadow-2xl text-[#0D47A1] animate-in slide-in-from-bottom duration-300">
             {/* Status Header */}
             {activeBooking.status === 'SEARCHING' && (
-              <div className="flex flex-col items-center justify-center text-center py-4 space-y-3">
+              <div className="flex flex-col items-center justify-center text-center py-3 space-y-3">
+                <span className="text-xs font-bold text-[#0D47A1]/80">
+                  Step 1 of 4 · Request Sent
+                </span>
                 <div className="relative flex items-center justify-center">
-                  <div className="w-16 h-16 bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-full flex items-center justify-center animate-pulse text-[#0D47A1] font-black text-xs uppercase">
+                  <div className="w-16 h-16 bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-full flex items-center justify-center animate-pulse text-[#0D47A1]">
                     <Bike className="w-8 h-8 text-[#0D47A1]" />
                   </div>
                   <span className="absolute inset-0 rounded-full border-2 border-[#0D47A1]/40 animate-ping"></span>
                 </div>
-                <div>
-                  <h3 className="text-base font-black text-[#0D47A1]">Searching for Nearby E-Shuttle...</h3>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Broadcasting request for {activeBooking.passengerCount || 1} passenger{(activeBooking.passengerCount || 1) > 1 ? 's' : ''}
+                <div className="space-y-1">
+                  <h3 className="text-base font-black text-[#0D47A1]">Looking for a Free Shuttle...</h3>
+                  <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                    Sent your request for {activeBooking.passengerCount || 1}{' '}
+                    {(activeBooking.passengerCount || 1) === 1 ? 'person' : 'people'}. Please wait near your pickup stop.
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 bg-[#E3F2FD] border border-[#0D47A1] text-[#0D47A1] text-[11px] font-black px-3 py-1 rounded-full uppercase">
-                  <Users className="w-3.5 h-3.5" />
-                  <span>{activeBooking.passengerCount || 1} {(activeBooking.passengerCount || 1) > 1 ? 'Passengers' : 'Passenger'} Boarding</span>
-                </span>
                 <div className="w-full bg-[#E3F2FD] h-2 rounded-full overflow-hidden border border-[#0D47A1]/40">
                   <div className="bg-[#0D47A1] h-full w-2/3 animate-pulse"></div>
                 </div>
                 <button
                   onClick={handleCancelBooking}
-                  title="Cancel current pick-up request"
-                  className="mt-2 text-xs font-bold text-rose-600 hover:text-rose-700 py-1.5 px-4 rounded-full border border-rose-200 hover:bg-rose-50 transition-colors uppercase flex items-center gap-1.5"
+                  title="Cancel this shuttle request"
+                  className="w-full min-h-[44px] mt-1 text-xs font-bold text-rose-700 hover:text-rose-800 py-2.5 px-4 rounded-2xl border border-rose-300 bg-rose-50/70 hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5"
                 >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Cancel Request</span>
+                  <X className="w-4 h-4" />
+                  <span>Cancel Ride Request</span>
                 </button>
               </div>
             )}
@@ -1057,28 +1056,91 @@ export const HomeMapBooking: React.FC = () => {
               activeBooking.status === 'DRIVER_ARRIVING' ||
               activeBooking.status === 'DRIVER_ARRIVED' ||
               activeBooking.status === 'RIDE_STARTED') && (
-              <div className="space-y-4">
-                {/* Status Badge */}
+              <div className="space-y-3.5">
+                {/* 4-Step Ride Progress Bar */}
+                {(() => {
+                  const stageIdx =
+                    activeBooking.status === 'DRIVER_ASSIGNED' || activeBooking.status === 'DRIVER_ARRIVING'
+                      ? 1
+                      : activeBooking.status === 'DRIVER_ARRIVED'
+                      ? 2
+                      : 3;
+                  const steps = ['Sent', 'Coming', 'Arrived', 'On Ride'];
+                  return (
+                    <div className="grid grid-cols-4 gap-1 bg-[#F8FAFC] p-2 rounded-2xl border border-[#0D47A1]/20">
+                      {steps.map((label, idx) => {
+                        const isDone = idx < stageIdx;
+                        const isCurrent = idx === stageIdx;
+                        return (
+                          <div key={label} className="flex flex-col items-center text-center min-w-0">
+                            <div
+                              className={`w-6 h-6 rounded-full text-[10px] font-black flex items-center justify-center border ${
+                                isCurrent
+                                  ? 'bg-[#0D47A1] text-white border-[#0D47A1] shadow-sm'
+                                  : isDone
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-white text-slate-400 border-slate-300'
+                              }`}
+                            >
+                              {isDone ? '✓' : idx + 1}
+                            </div>
+                            <span
+                              className={`text-[10px] mt-1 truncate w-full ${
+                                isCurrent
+                                  ? 'font-black text-[#0D47A1]'
+                                  : isDone
+                                  ? 'font-bold text-emerald-700'
+                                  : 'font-medium text-slate-400'
+                              }`}
+                            >
+                              {label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+
+                {/* Status Headline & Guidance */}
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-[#E3F2FD] border-2 border-[#0D47A1] p-3 rounded-2xl">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="w-10 h-10 bg-[#0D47A1] rounded-xl flex items-center justify-center text-white font-black text-xs uppercase shadow-md shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="w-10 h-10 bg-[#0D47A1] rounded-xl flex items-center justify-center text-white shadow-md shrink-0">
                       <Bike className="w-5 h-5 text-white" />
                     </div>
-                    <div>
-                      <div className="text-xs font-black text-[#0D47A1] uppercase tracking-wider">
-                        {activeBooking.status === 'DRIVER_ASSIGNED' && 'Driver Found!'}
-                        {activeBooking.status === 'DRIVER_ARRIVING' && 'Driver Arriving'}
-                        {activeBooking.status === 'DRIVER_ARRIVED' && 'Driver Has Arrived!'}
-                        {activeBooking.status === 'RIDE_STARTED' && 'Trip in Progress'}
+                    <div className="min-w-0">
+                      <div className="text-sm font-black text-[#0D47A1] leading-tight">
+                        {activeBooking.status === 'DRIVER_ASSIGNED' && 'Driver Is On the Way'}
+                        {activeBooking.status === 'DRIVER_ARRIVING' && 'Driver Almost Here'}
+                        {activeBooking.status === 'DRIVER_ARRIVED' && 'Your Shuttle Is Here!'}
+                        {activeBooking.status === 'RIDE_STARTED' && 'On Your Ride'}
                       </div>
-                      <div className="text-sm font-black text-[#0D47A1]">
-                        {activeBooking.status === 'RIDE_STARTED'
-                          ? 'En Route to Destination'
-                          : 'Pickup Arrival in ~3 mins'}
+                      <div className="text-[11px] font-semibold text-slate-700 mt-0.5 leading-snug">
+                        {activeBooking.status === 'DRIVER_ARRIVED'
+                          ? 'Look for your shuttle at the stop and hop on.'
+                          : activeBooking.status === 'RIDE_STARTED'
+                          ? 'Sit back and relax until your drop-off stop.'
+                          : 'Please stay ready at your pickup stop (~3 mins).'}
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                </div>
+
+                {/* Driver Info & Contact Buttons */}
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] border border-[#0D47A1]/30 p-3 rounded-2xl">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="w-11 h-11 bg-[#0D47A1] text-white rounded-full flex items-center justify-center text-lg font-black shadow-sm shrink-0">
+                      {activeBooking.driverName?.charAt(0) || 'D'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-sm text-[#0D47A1] truncate">{activeBooking.driverName || 'E-Shuttle Driver'}</h4>
+                      <p className="text-xs text-slate-600 font-medium truncate">
+                        {sanitizeVehicleInfo(activeBooking.driverVehicleInfo)} · {activeBooking.passengerCount || 1}{' '}
+                        {(activeBooking.passengerCount || 1) === 1 ? 'Person' : 'People'} · Free
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 w-full sm:w-auto">
                     {activeBooking.driverId && (
                       <button
                         type="button"
@@ -1093,60 +1155,35 @@ export const HomeMapBooking: React.FC = () => {
                             setShowChatDrawer(true);
                           }
                         }}
-                        title="Chat with driver"
-                        className="px-3 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-bold text-xs rounded-xl shadow-md active:scale-95 transition-transform uppercase flex items-center gap-1.5 border border-[#0D47A1]"
+                        title="Message your driver"
+                        className="flex-1 sm:flex-initial min-h-[44px] px-3 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-bold text-xs rounded-xl shadow-md active:scale-95 transition-transform flex items-center justify-center gap-1.5 border border-[#0D47A1]"
                       >
-                        <MessageSquare className="w-3.5 h-3.5 text-white" />
-                        <span>Chat</span>
+                        <MessageSquare className="w-4 h-4 text-white" />
+                        <span>Message</span>
                       </button>
                     )}
                     {activeBooking.driverPhone && (
                       <a
                         href={`tel:${activeBooking.driverPhone}`}
-                        title="Direct call driver"
-                        className="px-3 py-2 bg-[#E3F2FD] hover:bg-[#0D47A1] hover:text-white text-[#0D47A1] font-bold text-xs rounded-xl shadow-md active:scale-95 transition-transform uppercase flex items-center gap-1.5 border border-[#0D47A1]"
+                        title="Call your driver"
+                        className="flex-1 sm:flex-initial min-h-[44px] px-3 py-2 bg-[#E3F2FD] hover:bg-[#0D47A1] hover:text-white text-[#0D47A1] font-bold text-xs rounded-xl shadow-md active:scale-95 transition-transform flex items-center justify-center gap-1.5 border border-[#0D47A1]"
                       >
-                        <Phone className="w-3.5 h-3.5" />
+                        <Phone className="w-4 h-4" />
                         <span>Call</span>
                       </a>
                     )}
                   </div>
                 </div>
 
-                {/* Driver Info Card */}
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] border border-[#0D47A1]/40 p-3 rounded-2xl">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="w-12 h-12 bg-[#0D47A1] text-white rounded-full flex items-center justify-center text-xl font-black shadow-sm shrink-0">
-                      {activeBooking.driverName?.charAt(0) || 'D'}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="font-bold text-sm text-[#0D47A1] truncate">{activeBooking.driverName || 'E-Shuttle Driver'}</h4>
-                      <p className="text-xs text-slate-500 font-medium truncate">{sanitizeVehicleInfo(activeBooking.driverVehicleInfo)}</p>
-                    </div>
-                  </div>
-                  <div className="text-right space-y-1 shrink-0">
-                    <div className="flex items-center justify-end gap-1 flex-wrap">
-                      <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase">
-                        <Users className="w-3 h-3" />
-                        <span>{activeBooking.passengerCount || 1} Pax</span>
-                      </span>
-                      <span className="inline-block bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase">
-                        Free
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-slate-500 font-medium">{activeBooking.distanceKm} km trip</div>
-                  </div>
-                </div>
-
                 {/* Pickup & Destination Summary */}
-                <div className="space-y-2 text-xs bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/40 min-w-0">
+                <div className="space-y-2 text-xs bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/30 min-w-0">
                   <div className="flex items-start gap-2 min-w-0">
-                    <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">FROM</span>
-                    <span className="text-slate-700 font-medium truncate min-w-0 flex-1">{activeBooking.pickup.address}</span>
+                    <span className="text-[10px] font-bold text-[#0D47A1] w-14 shrink-0">Pickup:</span>
+                    <span className="text-slate-700 font-semibold truncate min-w-0 flex-1">{activeBooking.pickup.address}</span>
                   </div>
                   <div className="flex items-start gap-2 min-w-0">
-                    <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">TO</span>
-                    <span className="text-slate-700 font-medium truncate min-w-0 flex-1">{activeBooking.destination.address}</span>
+                    <span className="text-[10px] font-bold text-[#0D47A1] w-14 shrink-0">Drop-off:</span>
+                    <span className="text-slate-700 font-semibold truncate min-w-0 flex-1">{activeBooking.destination.address}</span>
                   </div>
                 </div>
 
@@ -1155,10 +1192,10 @@ export const HomeMapBooking: React.FC = () => {
                   <button
                     onClick={handleCancelBooking}
                     title="Cancel pick-up request"
-                    className="w-full text-xs font-bold text-slate-500 hover:text-rose-600 text-center py-1.5 transition-colors uppercase font-mono flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[44px] text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-xl text-center py-2 transition-colors flex items-center justify-center gap-1.5"
                   >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Cancel Request</span>
+                    <X className="w-4 h-4" />
+                    <span>Cancel Ride Request</span>
                   </button>
                 )}
               </div>
@@ -1166,49 +1203,47 @@ export const HomeMapBooking: React.FC = () => {
           </div>
         </div>
       ) : bookingStep === 'select_zone' ? (
-        /* SEPARATE INITIAL STEP PAGE FOR ZONE SELECTION (Matching Image 2 Reference) */
-        <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-4 pb-2 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-5 shadow-2xl space-y-4 text-[#0D47A1]">
+        /* STEP 1: CHOOSE SERVICE AREA */
+        <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-3 sm:px-4 pb-2 animate-in fade-in duration-200">
+          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3.5 text-[#0D47A1]">
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-3">
               <div>
-                <div className="flex items-center gap-2">
-                  <Layers className="w-5 h-5 text-[#0D47A1]" />
-                  <h3 className="font-black text-base text-[#0D47A1] uppercase tracking-wide">
-                    Operational Zone
-                  </h3>
-                </div>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Choose service area
+                <span className="text-[11px] font-black text-[#0D47A1]/75 block">Step 1 of 2</span>
+                <h3 className="font-black text-base text-[#0D47A1] leading-tight">
+                  Where are you riding?
+                </h3>
+                <p className="text-xs text-slate-600 font-medium mt-0.5">
+                  Tap your service area below to start
                 </p>
               </div>
               {isLocatingGps ? (
-                <span className="text-[9px] bg-blue-50 text-[#0D47A1] border border-blue-200 px-2.5 py-1 rounded-full font-black flex items-center gap-1 shrink-0 animate-pulse">
+                <span className="text-[11px] bg-blue-50 text-[#0D47A1] border border-blue-200 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shrink-0">
                   <Compass className="w-3.5 h-3.5 text-[#0D47A1] animate-spin" />
-                  <span>Locating...</span>
+                  <span>Finding area...</span>
                 </span>
               ) : hasGpsAcquired && detectedUserZone ? (
-                <span className="text-[9px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1 rounded-full font-extrabold flex items-center gap-1 shrink-0">
-                  <Compass className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
-                  <span>GPS: {detectedUserZone.name}</span>
+                <span className="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shrink-0">
+                  <Compass className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>You are in {detectedUserZone.name}</span>
                 </span>
               ) : hasGpsAcquired && !detectedUserZone ? (
                 <span
-                  title="Your phone GPS is currently outside active service zones"
-                  className="text-[9px] bg-amber-50 text-amber-800 border border-amber-300 px-2.5 py-1 rounded-full font-extrabold flex items-center gap-1 shrink-0"
+                  title="Your phone location is currently outside service areas"
+                  className="text-[11px] bg-amber-50 text-amber-900 border border-amber-300 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shrink-0"
                 >
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>GPS: Outside Service Area</span>
+                  <span>Outside Service Area</span>
                 </span>
               ) : (
                 <button
                   type="button"
                   onClick={handleUseCurrentGpsLocation}
-                  className="text-[9px] bg-[#E3F2FD] hover:bg-[#0D47A1] text-[#0D47A1] hover:text-white border border-[#0D47A1]/40 px-2.5 py-1 rounded-full font-black flex items-center gap-1 shrink-0 transition-all active:scale-95 shadow-sm"
-                  title="Trigger GPS permission to detect your operational zone"
+                  className="min-h-[40px] text-xs bg-[#E3F2FD] hover:bg-[#0D47A1] text-[#0D47A1] hover:text-white border border-[#0D47A1]/40 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shrink-0 transition-all active:scale-95 shadow-sm"
+                  title="Use phone location to find your area"
                 >
-                  <Compass className="w-3.5 h-3.5" />
-                  <span>Detect Zone</span>
+                  <Compass className="w-4 h-4" />
+                  <span>Find My Area</span>
                 </button>
               )}
             </div>
@@ -1221,11 +1256,11 @@ export const HomeMapBooking: React.FC = () => {
               </div>
             )}
 
-            {/* Zone Cards List (Matching Image 2 Reference Layout) */}
-            <div className="space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+            {/* Area Cards List */}
+            <div className="space-y-3 max-h-[52vh] overflow-y-auto pr-1">
               {zones.length === 0 ? (
                 <div className="p-6 text-center bg-[#F8FAFC] rounded-2xl border border-dashed border-[#0D47A1]/30 text-xs text-slate-500 font-medium">
-                  Loading operational zones...
+                  Loading shuttle areas...
                 </div>
               ) : (
                 zones.map((z) => {
@@ -1241,15 +1276,12 @@ export const HomeMapBooking: React.FC = () => {
                     <div
                       key={z.id}
                       onClick={() => handleSelectZone(z.id)}
-                      style={{ height: '100px' }}
-                      className="group relative h-[100px] bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-[26px] p-4 sm:p-5 flex items-center justify-between shadow-xl hover:shadow-2xl active:scale-[0.98] transition-all cursor-pointer border-2 border-[#0D47A1] overflow-hidden"
+                      className="group relative min-h-[88px] bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-3xl p-4 flex items-center justify-between shadow-xl hover:shadow-2xl active:scale-[0.98] transition-all cursor-pointer border-2 border-[#0D47A1] overflow-hidden"
                     >
-                      {/* Background subtle shine */}
                       <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-white/10 to-transparent pointer-events-none" />
 
-                      {/* Left: Official Logo & Details */}
                       <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                        <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0 rounded-2xl bg-white p-0.5 flex items-center justify-center shadow-md border border-white/50 overflow-hidden">
+                        <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl bg-white p-0.5 flex items-center justify-center shadow-md border border-white/50 overflow-hidden">
                           <img
                             src={appLogo}
                             referrerPolicy="no-referrer"
@@ -1262,29 +1294,18 @@ export const HomeMapBooking: React.FC = () => {
                           />
                         </div>
 
-                        {/* Zone details */}
                         <div className="min-w-0 flex-1 pr-2">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <h4 className="font-black text-base sm:text-lg text-white leading-tight truncate">
-                              {z.name}
-                            </h4>
-                            {isGpsMatch && (
-                              <span className="text-[8px] bg-emerald-400 text-emerald-950 font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider shrink-0 animate-pulse">
-                                GPS Match
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-blue-100 font-medium text-xs flex items-center gap-1 mt-1 italic">
-                            <span className="text-[10px]" style={{ fontSize: '10px' }}>See available E-shuttle</span>
-                            <span className="text-[10px] font-mono not-italic bg-white/20 px-1.5 py-0.2 rounded font-extrabold text-white">
-                              ({stationCount} stops)
-                            </span>
+                          <h4 className="font-black text-base sm:text-lg text-white leading-tight truncate">
+                            {z.name}
+                          </h4>
+                          <p className="text-blue-100 font-medium text-xs mt-1 truncate">
+                            {isGpsMatch ? 'Recommended (Near You) · ' : 'Tap to book · '}
+                            <span className="tabular-nums font-bold text-white">{stationCount} stops</span>
                           </p>
                         </div>
                       </div>
 
-                      {/* Right: Circular Arrow Action Button */}
-                      <div className="w-10 h-10 sm:w-11 sm:h-11 bg-white rounded-full flex items-center justify-center text-[#0D47A1] shrink-0 shadow-md group-hover:translate-x-1 transition-transform">
+                      <div className="w-11 h-11 bg-white rounded-full flex items-center justify-center text-[#0D47A1] shrink-0 shadow-md group-hover:translate-x-1 transition-transform">
                         <ArrowRight className="w-5 h-5 stroke-[2.5]" />
                       </div>
                     </div>
@@ -1295,24 +1316,25 @@ export const HomeMapBooking: React.FC = () => {
           </div>
         </div>
       ) : (
-        /* BOOKING SELECTION SHEET (STEP 2: STATIONS & CONFIRMATION) */
-        <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-4 pb-2 animate-in fade-in duration-200">
-          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-4 shadow-2xl space-y-3 text-[#0D47A1]">
-            {/* Active Zone Header Banner (Hidden on mobile view as native device back button handles return to zone selection) */}
-            <div className="hidden sm:flex items-center justify-between gap-2 bg-[#E3F2FD] border-2 border-[#0D47A1] p-3 rounded-2xl">
-              <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
-                <Layers className="w-4 h-4 text-[#0D47A1] shrink-0" />
-                <div className="min-w-0 flex-1 truncate">
-                  <span className="text-[9px] font-black text-[#0D47A1]/70 uppercase block leading-none">Operational Zone</span>
-                  <span className="text-sm font-black text-[#0D47A1] truncate block">{activeZoneObj?.name || 'Selected Zone'}</span>
-                </div>
+        /* STEP 2: NUMBERED 1-2-3 RIDE BOOKING SHEET */
+        <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-3 sm:px-4 pb-2 animate-in fade-in duration-200">
+          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-4 shadow-2xl space-y-3 text-[#0D47A1] max-h-[72vh] overflow-y-auto">
+            {/* Always-Visible Area Header with Back Button on Mobile & Desktop */}
+            <div className="flex items-center justify-between gap-2 bg-[#E3F2FD] border border-[#0D47A1]/40 px-3 py-2 rounded-2xl">
+              <div className="min-w-0 flex-1">
+                <span className="text-[10px] font-bold text-[#0D47A1]/75 block leading-none">
+                  Step 2 of 2 · Selected Area
+                </span>
+                <span className="text-sm font-black text-[#0D47A1] truncate block mt-0.5">
+                  {activeZoneObj?.name || 'Service Area'}
+                </span>
               </div>
               <button
                 type="button"
                 onClick={() => setBookingStep('select_zone')}
-                className="px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white text-[10px] font-black uppercase rounded-xl border border-[#0D47A1] shrink-0 shadow-sm transition-all active:scale-95 flex items-center gap-1"
+                className="min-h-[40px] px-3 py-1.5 bg-white hover:bg-[#0D47A1] hover:text-white text-[#0D47A1] text-xs font-bold rounded-xl border-2 border-[#0D47A1] shrink-0 shadow-xs transition-all active:scale-95 flex items-center gap-1"
               >
-                <span>Change Zone</span>
+                <span>← Back to Areas</span>
               </button>
             </div>
 
@@ -1324,15 +1346,15 @@ export const HomeMapBooking: React.FC = () => {
               </div>
             )}
 
-            {/* LIVE GPS VS PICKUP LOCATION MISMATCH WARNING */}
+            {/* FRIENDLY PICKUP LOCATION HELPER IF NOT AT STOP */}
             {userLiveCoords && !userLocationPickupMatch.isMatch && (
               <div className="bg-rose-50 border-2 border-rose-400 p-3 rounded-2xl space-y-2 animate-in slide-in-from-bottom duration-200">
                 <div className="flex items-start gap-2 text-rose-900">
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div className="text-xs">
-                    <span className="font-black block uppercase text-rose-800">Location Mismatch</span>
+                    <span className="font-black block text-rose-800">Not at This Pickup Stop Yet</span>
                     <span className="font-medium text-rose-700">
-                      Your current phone GPS is <b>{userLocationPickupMatch.distanceMeters >= 1000 ? `${(userLocationPickupMatch.distanceMeters / 1000).toFixed(1)} km` : `${userLocationPickupMatch.distanceMeters}m`}</b> away from <b>{userLocationPickupMatch.stationName}</b>. You must be physically at this pickup station to request a ride.
+                      You are <b>{userLocationPickupMatch.distanceMeters >= 1000 ? `${(userLocationPickupMatch.distanceMeters / 1000).toFixed(1)} km` : `${userLocationPickupMatch.distanceMeters}m`}</b> away from <b>{userLocationPickupMatch.stationName}</b>. Walk to that stop or switch to the closest stop below.
                     </span>
                   </div>
                 </div>
@@ -1341,32 +1363,32 @@ export const HomeMapBooking: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleSnapPickupToUserStation}
-                    className="flex-1 py-1.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform"
+                    className="flex-1 min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform"
                   >
-                    <Navigation className="w-3.5 h-3.5" />
-                    <span>Switch to Nearest Stop</span>
+                    <Navigation className="w-4 h-4" />
+                    <span>Use Closest Pickup Stop</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleUseCurrentGpsLocation}
-                    className="py-1.5 px-2.5 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-sm active:scale-95 transition-transform"
+                    className="min-h-[44px] py-2 px-3 bg-white hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold flex items-center justify-center gap-1 shadow-sm active:scale-95 transition-transform"
                   >
-                    <Crosshair className="w-3.5 h-3.5" />
-                    <span>Refresh GPS</span>
+                    <Crosshair className="w-4 h-4" />
+                    <span>Refresh</span>
                   </button>
                 </div>
               </div>
             )}
 
-            {/* PICKUP GEOFENCE PROXIMITY WARNING IF FAR FROM PINNED STATIONS */}
+            {/* FRIENDLY OUTSIDE AREA WARNING FOR PICKUP */}
             {!proximityCheck.isWithinRadius && (
               <div className="bg-amber-50 border-2 border-amber-400 p-3 rounded-2xl space-y-2 animate-in slide-in-from-bottom duration-200">
                 <div className="flex items-start gap-2 text-amber-900">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="text-xs">
-                    <span className="font-black block uppercase text-amber-800">Outside Service Zone</span>
-                    <span className="font-medium text-amber-700">
-                      <b>{formattedDistanceToNearest}</b> from nearest stop (<b>{proximityCheck.nearestStation?.name || 'Nearest Station'}</b>).
+                    <span className="font-black block text-amber-900">Pickup Stop Too Far</span>
+                    <span className="font-medium text-amber-800">
+                      This pin is <b>{formattedDistanceToNearest}</b> from the closest shuttle stop (<b>{proximityCheck.nearestStation?.name || 'Closest Stop'}</b>).
                     </span>
                   </div>
                 </div>
@@ -1375,24 +1397,24 @@ export const HomeMapBooking: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleSnapToNearestStation}
-                    className="w-full py-1.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform"
+                    className="w-full min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform"
                   >
-                    <Navigation className="w-3.5 h-3.5" />
-                    <span>Snap Nearest Station</span>
+                    <Navigation className="w-4 h-4" />
+                    <span>Use Closest Pickup Stop</span>
                   </button>
                 )}
               </div>
             )}
 
-            {/* DESTINATION GEOFENCE PROXIMITY WARNING IF FAR FROM PINNED STATIONS */}
+            {/* FRIENDLY OUTSIDE AREA WARNING FOR DROP-OFF */}
             {destination && destinationProximityCheck && !destinationProximityCheck.isWithinRadius && (
               <div className="bg-amber-50 border-2 border-amber-400 p-3 rounded-2xl space-y-2 animate-in slide-in-from-bottom duration-200">
                 <div className="flex items-start gap-2 text-amber-900">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div className="text-xs">
-                    <span className="font-black block uppercase text-amber-800">Outside Station Radius</span>
-                    <span className="font-medium text-amber-700">
-                      <b>{formattedDistanceToNearestDest}</b> from designated stop (<b>{destinationProximityCheck.nearestStation?.name || 'Nearest Station'}</b>).
+                    <span className="font-black block text-amber-900">Drop-off Stop Outside Route</span>
+                    <span className="font-medium text-amber-800">
+                      This pin is <b>{formattedDistanceToNearestDest}</b> from the closest stop (<b>{destinationProximityCheck.nearestStation?.name || 'Closest Stop'}</b>).
                     </span>
                   </div>
                 </div>
@@ -1401,117 +1423,119 @@ export const HomeMapBooking: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleSnapToNearestDestStation}
-                    className="w-full py-1.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform"
+                    className="w-full min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-transform"
                   >
-                    <Navigation className="w-3.5 h-3.5" />
-                    <span>Snap Nearest Drop-off</span>
+                    <Navigation className="w-4 h-4" />
+                    <span>Use Closest Drop-off Stop</span>
                   </button>
                 )}
               </div>
             )}
 
-            {/* IN-ZONE & GPS VERIFIED SUCCESS BADGE */}
+            {/* READY LOCATION CONFIRMATION */}
             {hasGpsAcquired && userLiveCoords && userLocationPickupMatch.isMatch && proximityCheck.isWithinRadius && proximityCheck.nearestStation && (!destination || destinationProximityCheck?.isWithinRadius) && (
-              <div className="bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-xl flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-emerald-800 font-bold">
+              <div className="bg-emerald-50 border border-emerald-300 px-3 py-2 rounded-xl flex flex-wrap items-center justify-between gap-1.5 text-xs text-emerald-900 font-bold">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>GPS Matched with Pickup Station</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>You are at this pickup stop</span>
                 </div>
-                <span className="text-[9px] bg-emerald-200/80 px-2 py-0.5 rounded-md font-mono shrink-0">
-                  {userLocationPickupMatch.distanceMeters}m from stop
+                <span className="text-[11px] font-semibold text-emerald-800 tabular-nums shrink-0">
+                  {userLocationPickupMatch.distanceMeters}m away
                 </span>
               </div>
             )}
 
-            {/* PICKUP LOCATION SELECTOR */}
-            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/40 space-y-2 min-w-0 overflow-hidden">
-              <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0 overflow-hidden flex-1">
-                  <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-1 rounded uppercase shrink-0">FROM</span>
-                  <div className="min-w-0 flex-1 overflow-hidden">
-                    <div className="text-[10px] uppercase font-extrabold text-[#0D47A1] tracking-wider">
-                      Pickup Station
-                    </div>
-                    <div className="text-xs font-bold text-[#0D47A1] truncate">{pickup.address}</div>
+            {/* NUMBERED STEP 1: PICKUP STOP */}
+            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/30 space-y-2.5 min-w-0 overflow-hidden">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span className="w-6 h-6 rounded-full bg-[#0D47A1] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
+                  1
+                </span>
+                <div className="min-w-0 flex-1 overflow-hidden">
+                  <div className="text-xs font-black text-[#0D47A1]">
+                    Step 1 · Pickup Stop (Where you are)
                   </div>
+                  <div className="text-xs font-semibold text-slate-700 truncate mt-0.5">{pickup.address}</div>
                 </div>
               </div>
 
-              {/* Action Buttons: Choose Station vs GPS vs Map */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#0D47A1]/30">
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setShowPickupModal(true)}
-                  title="Choose from official designated stations"
-                  className="flex-1 min-w-[120px] py-1.5 px-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[10px] font-black flex items-center justify-center gap-1 uppercase shadow-sm transition-all active:scale-95"
+                  className="flex-1 min-w-[120px] min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-95"
                 >
-                  <Layers className="w-3.5 h-3.5 text-white shrink-0" />
-                  <span>Choose Station</span>
+                  <Layers className="w-4 h-4 text-white shrink-0" />
+                  <span>Pick Stop</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleUseCurrentGpsLocation}
                   disabled={isLocatingGps}
-                  title="Use phone GPS"
-                  className="py-1.5 px-2.5 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-[10px] font-bold uppercase transition-all flex items-center gap-1 shadow-sm shrink-0"
+                  className="min-h-[44px] py-2 px-3 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm shrink-0"
                 >
-                  <Crosshair className="w-3.5 h-3.5 text-current shrink-0" />
-                  <span>GPS</span>
+                  <Crosshair className="w-4 h-4 shrink-0" />
+                  <span>My Location</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsSelectingOnMap('pickup')}
-                  title="Select on map"
-                  className="py-1.5 px-2.5 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-[10px] font-bold uppercase transition-all flex items-center gap-1 shadow-sm shrink-0"
+                  className="min-h-[44px] py-2 px-3 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm shrink-0"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-current shrink-0" />
+                  <MapPin className="w-4 h-4 shrink-0" />
                   <span>Map</span>
                 </button>
               </div>
             </div>
 
-            {/* DESTINATION SELECTOR */}
-            <div
+            {/* NUMBERED STEP 2: DROP-OFF STOP */}
+            <button
+              type="button"
               onClick={() => setShowDestinationModal(true)}
-              title="Select drop-off station"
-              className="bg-[#F8FAFC] hover:bg-[#E3F2FD] rounded-2xl p-3 border border-[#0D47A1]/40 flex items-center justify-between gap-2 cursor-pointer transition-colors min-w-0 overflow-hidden"
+              className={`w-full text-left rounded-2xl p-3 border-2 flex items-center justify-between gap-2.5 cursor-pointer transition-colors min-w-0 overflow-hidden min-h-[64px] ${
+                destination
+                  ? 'bg-[#F8FAFC] hover:bg-[#E3F2FD] border-[#0D47A1]/30'
+                  : 'bg-[#E3F2FD]/70 hover:bg-[#E3F2FD] border-[#0D47A1]'
+              }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0 overflow-hidden flex-1">
-                <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-1 rounded uppercase shrink-0">TO</span>
+              <div className="flex items-start gap-2.5 min-w-0 flex-1 overflow-hidden">
+                <span className="w-6 h-6 rounded-full bg-[#0D47A1] text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
+                  2
+                </span>
                 <div className="min-w-0 flex-1 overflow-hidden">
-                  <div className="text-[10px] uppercase font-extrabold text-[#0D47A1] tracking-wider">
-                    Destination Station
+                  <div className="text-xs font-black text-[#0D47A1]">
+                    Step 2 · Where are you going?
                   </div>
-                  <div className="text-xs font-bold text-[#0D47A1] truncate">
-                    {destination ? destination.address : 'Select Destination Station'}
+                  <div className={`text-xs truncate mt-0.5 ${destination ? 'font-semibold text-slate-700' : 'font-bold text-[#0D47A1]'}`}>
+                    {destination ? destination.address : 'Tap here to pick your drop-off stop'}
                   </div>
                 </div>
               </div>
-              <span className="text-[10px] font-bold text-white bg-[#0D47A1] border border-[#0D47A1] px-2.5 py-1 rounded-xl uppercase flex items-center gap-1 shrink-0">
-                <Search className="w-3 h-3 text-white" />
-                <span>Choose</span>
+              <span className="text-xs font-bold text-white bg-[#0D47A1] px-3 py-2 rounded-xl flex items-center gap-1 shrink-0 min-h-[40px]">
+                <Search className="w-3.5 h-3.5 text-white" />
+                <span>{destination ? 'Change' : 'Choose'}</span>
               </span>
-            </div>
+            </button>
 
-            {/* PASSENGER QUANTITY SELECTOR (1 - 3 PASSENGERS PER REQUEST) */}
-            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/40 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <div className="w-7 h-7 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shrink-0">
-                  <Users className="w-3.5 h-3.5" />
-                </div>
+            {/* NUMBERED STEP 3: NUMBER OF RIDERS */}
+            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/30 space-y-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-6 h-6 rounded-full bg-[#0D47A1] text-white text-xs font-black flex items-center justify-center shrink-0">
+                  3
+                </span>
                 <div className="min-w-0">
-                  <div className="text-[10px] uppercase font-extrabold text-[#0D47A1] tracking-wider leading-tight">
-                    Passengers Boarding
+                  <div className="text-xs font-black text-[#0D47A1] leading-tight">
+                    Step 3 · How many people are riding?
                   </div>
-                  <div className="text-[10px] text-slate-500 font-medium truncate">
-                    Shuttle pools up to 3 seats total
+                  <div className="text-[11px] text-slate-500 font-medium">
+                    Shuttle fits up to 3 seats total
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="grid grid-cols-3 gap-1.5">
                 {[1, 2, 3].map((count) => {
                   const isSelected = passengerCount === count;
                   return (
@@ -1519,43 +1543,36 @@ export const HomeMapBooking: React.FC = () => {
                       key={count}
                       type="button"
                       onClick={() => setPassengerCount(count)}
-                      className={`px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all active:scale-95 border whitespace-nowrap ${
+                      className={`min-h-[44px] px-2 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 border whitespace-nowrap ${
                         isSelected
                           ? 'bg-[#0D47A1] text-white border-[#0D47A1] shadow-sm'
-                          : 'bg-white text-[#0D47A1] border-[#0D47A1]/40 hover:bg-[#E3F2FD]'
+                          : 'bg-white text-[#0D47A1] border-[#0D47A1]/35 hover:bg-[#E3F2FD]'
                       }`}
                     >
-                      {count} Pax
+                      {count === 1 ? '1 Person' : `${count} People`}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Route & Shuttle Preview Card */}
+            {/* Route & Shuttle Preview Summary */}
             {destination && (
               <div className="bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-[#0D47A1] animate-in fade-in duration-200">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="inline-block bg-white text-[#0D47A1] border border-[#0D47A1] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
-                      Free Shuttle
-                    </span>
-                    <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
-                      <Users className="w-3 h-3" />
-                      <span>{passengerCount} Pax</span>
-                    </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-[#0D47A1]">Free Shuttle Ride</div>
+                  <div className="text-xs text-slate-700 font-medium">
+                    {passengerCount === 1 ? '1 Person' : `${passengerCount} People`} · No fare required
                   </div>
-                  <div className="text-base font-black text-[#0D47A1]">Free Pooled Ride</div>
-                  <div className="text-[10px] text-slate-600 font-medium">Designated Route • Max 3 seats/shuttle</div>
                 </div>
-                <div className="text-right space-y-0.5 shrink-0">
-                  <div className="text-xs font-black text-[#0D47A1]">{distanceKm} km distance</div>
-                  <div className="text-[11px] text-[#0D47A1] font-bold">~{estMinutes} mins trip</div>
+                <div className="text-right shrink-0 tabular-nums">
+                  <div className="text-xs font-black text-[#0D47A1]">{distanceKm} km trip</div>
+                  <div className="text-[11px] text-[#0D47A1] font-bold">About {estMinutes} mins</div>
                 </div>
               </div>
             )}
 
-            {/* Confirm Book Ride Button (Disabled if outside proximity radius, location mismatch, or outside drop-off) */}
+            {/* Big Primary Action Button */}
             <button
               onClick={handleConfirmBooking}
               disabled={
@@ -1565,39 +1582,30 @@ export const HomeMapBooking: React.FC = () => {
                 (userLiveCoords !== null && !userLocationPickupMatch.isMatch) ||
                 (destinationProximityCheck !== null && !destinationProximityCheck.isWithinRadius)
               }
-              title={
-                userLiveCoords !== null && !userLocationPickupMatch.isMatch
-                  ? `Booking disabled: Your current location does not match "${userLocationPickupMatch.stationName}"`
-                  : !proximityCheck.isWithinRadius
-                  ? 'Booking disabled: Pick-up must be within a designated shuttle station area'
-                  : destinationProximityCheck && !destinationProximityCheck.isWithinRadius
-                  ? 'Booking disabled: Drop-off must be within a designated shuttle station area'
-                  : !destination
-                  ? 'Please select a destination station'
-                  : 'Request complimentary E-Shuttle pick-up and drop-off'
-              }
-              className={`w-full py-3.5 rounded-2xl font-black text-sm shadow-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
+              className={`w-full min-h-[48px] py-3.5 px-4 rounded-2xl font-black text-sm shadow-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
                 destination &&
                 !isBookingLoading &&
                 proximityCheck.isWithinRadius &&
                 (userLiveCoords === null || userLocationPickupMatch.isMatch) &&
                 (!destinationProximityCheck || destinationProximityCheck.isWithinRadius)
                   ? 'bg-[#0D47A1] hover:bg-[#1565C0] text-white shadow-blue-900/30 border border-[#0D47A1]'
-                  : 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300'
+                  : 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
               }`}
             >
-              <Send className="w-4 h-4" />
-              {isBookingLoading ? (
-                <span>Requesting Shuttle...</span>
-              ) : userLiveCoords !== null && !userLocationPickupMatch.isMatch ? (
-                <span>Location Mismatch: Move to Station</span>
-              ) : !proximityCheck.isWithinRadius ? (
-                <span>Outside Service Zone</span>
-              ) : destination && destinationProximityCheck && !destinationProximityCheck.isWithinRadius ? (
-                <span>Outside Drop-off Radius</span>
-              ) : (
-                <span>{destination ? `Request Shuttle (${passengerCount} Pax)` : 'Select Destination'}</span>
-              )}
+              <Send className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {isBookingLoading
+                  ? 'Sending Your Request...'
+                  : userLiveCoords !== null && !userLocationPickupMatch.isMatch
+                  ? 'Move Closer to Pickup Stop First'
+                  : !proximityCheck.isWithinRadius
+                  ? 'Pick a Stop Inside Area First'
+                  : destination && destinationProximityCheck && !destinationProximityCheck.isWithinRadius
+                  ? 'Pick a Valid Drop-off Stop'
+                  : destination
+                  ? `Request Free Shuttle (${passengerCount === 1 ? '1 Person' : `${passengerCount} People`})`
+                  : 'First, Pick Drop-off in Step 2'}
+              </span>
             </button>
           </div>
         </div>
@@ -1611,21 +1619,19 @@ export const HomeMapBooking: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-black text-[#0D47A1] flex items-center gap-2 truncate">
                   <MapPin className="w-4 h-4 text-[#0D47A1]" />
-                  <span>Select Pick-up Station</span>
+                  <span>Pick Your Pickup Stop</span>
                 </h3>
                 {activeZoneObj && (
-                  <div className="text-[10px] text-emerald-800 font-bold flex items-center gap-1 mt-0.5">
-                    <Crosshair className="w-3 h-3 text-emerald-600 animate-pulse" />
-                    <span>Zone: <b>{activeZoneObj.name}</b></span>
-                    <span className="text-slate-400 font-normal">• {filteredPickupStations.length} stops</span>
+                  <div className="text-xs text-slate-600 font-semibold mt-0.5">
+                    {activeZoneObj.name} · {filteredPickupStations.length} stops
                   </div>
                 )}
               </div>
               <button
                 onClick={() => setShowPickupModal(false)}
-                className="text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-2.5 py-1 rounded-lg bg-[#E3F2FD] text-xs font-bold uppercase flex items-center gap-1 border border-[#0D47A1] transition-colors shrink-0"
+                className="min-h-[40px] text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-3 py-1.5 rounded-xl bg-[#E3F2FD] text-xs font-bold flex items-center gap-1 border border-[#0D47A1] transition-colors shrink-0"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
                 <span>Close</span>
               </button>
             </div>
@@ -1635,21 +1641,21 @@ export const HomeMapBooking: React.FC = () => {
               <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" />
               <input
                 type="text"
-                placeholder={`Search stations in ${activeZoneObj?.name || 'Zone'}...`}
+                placeholder={`Search stop name in ${activeZoneObj?.name || 'Area'}...`}
                 value={pickupSearch}
                 onChange={(e) => setPickupSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs text-[#0D47A1] font-bold placeholder-slate-400 focus:outline-none"
+                className="w-full pl-8 pr-3 py-2.5 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs text-[#0D47A1] font-bold placeholder-slate-400 focus:outline-none"
               />
             </div>
 
             <div className="overflow-y-auto space-y-2 flex-1 pr-1">
-              <div className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider">
-                Available Stations ({filteredPickupStations.length})
+              <div className="text-xs font-bold text-slate-500">
+                Stops ({filteredPickupStations.length})
               </div>
 
               {filteredPickupStations.length === 0 ? (
                 <div className="p-4 text-center bg-[#F8FAFC] rounded-2xl border border-dashed border-[#0D47A1]/30 text-xs text-slate-500 font-medium">
-                  No stations found in this zone. Close to reselect your operational zone on the main map.
+                  No stops found in this area. Close and go back to choose another area.
                 </div>
               ) : (
                 filteredPickupStations.map((st) => {
@@ -1737,21 +1743,19 @@ export const HomeMapBooking: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-black text-[#0D47A1] flex items-center gap-2 truncate">
                   <MapPin className="w-4 h-4 text-[#0D47A1] shrink-0" />
-                  <span className="truncate">Select Destination Station</span>
+                  <span className="truncate">Pick Your Drop-off Stop</span>
                 </h3>
                 {activeZoneObj && (
-                  <div className="text-[10px] text-emerald-800 font-bold flex items-center gap-1 mt-0.5 flex-wrap">
-                    <Crosshair className="w-3 h-3 text-emerald-600 animate-pulse shrink-0" />
-                    <span>Zone: <b>{activeZoneObj.name}</b></span>
-                    <span className="text-slate-400 font-normal">• {filteredDestinationStations.length} stops</span>
+                  <div className="text-xs text-slate-600 font-semibold mt-0.5">
+                    {activeZoneObj.name} · {filteredDestinationStations.length} stops
                   </div>
                 )}
               </div>
               <button
                 onClick={() => setShowDestinationModal(false)}
-                className="text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-2.5 py-1 rounded-lg bg-[#E3F2FD] text-xs font-bold uppercase flex items-center gap-1 border border-[#0D47A1] transition-colors shrink-0"
+                className="min-h-[40px] text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-3 py-1.5 rounded-xl bg-[#E3F2FD] text-xs font-bold flex items-center gap-1 border border-[#0D47A1] transition-colors shrink-0"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
                 <span>Close</span>
               </button>
             </div>
@@ -1761,21 +1765,21 @@ export const HomeMapBooking: React.FC = () => {
               <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-slate-400" />
               <input
                 type="text"
-                placeholder={`Search destination stations in ${activeZoneObj?.name || 'Zone'}...`}
+                placeholder={`Search stop name in ${activeZoneObj?.name || 'Area'}...`}
                 value={destinationSearch}
                 onChange={(e) => setDestinationSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-2 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs text-[#0D47A1] font-bold placeholder-slate-400 focus:outline-none"
+                className="w-full pl-8 pr-3 py-2.5 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs text-[#0D47A1] font-bold placeholder-slate-400 focus:outline-none"
               />
             </div>
 
             <div className="overflow-y-auto space-y-2 flex-1 pr-1">
-              <div className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider">
-                Available Destination Stations ({filteredDestinationStations.length})
+              <div className="text-xs font-bold text-slate-500">
+                Stops ({filteredDestinationStations.length})
               </div>
 
               {filteredDestinationStations.length === 0 ? (
                 <div className="p-4 text-center bg-[#F8FAFC] rounded-2xl border border-dashed border-[#0D47A1]/30 text-xs text-slate-500 font-medium">
-                  No destination stations found in this zone. Close to reselect your operational zone on the main map.
+                  No stops found in this area. Close and go back to choose another area.
                 </div>
               ) : (
                 filteredDestinationStations.map((st) => (

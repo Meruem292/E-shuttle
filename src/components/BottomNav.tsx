@@ -182,17 +182,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const showProfileDot = actionDots.profile && !seenTabs.profile && activeTab !== 'profile';
 
     return (
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-3 py-2 grid grid-cols-4 gap-1 items-center max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
+      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-3 py-1.5 grid grid-cols-4 gap-1 items-center max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
         <button
           onClick={() => handleTabClick('home')}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'home'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <MapPin className={`w-5 h-5 ${activeTab === 'home' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <MapPin className={`w-5 h-5 ${activeTab === 'home' ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showHomeDot && <RedDot />}
           </div>
           <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Home</span>
@@ -200,25 +200,25 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
         <button
           onClick={() => handleTabClick('history')}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'history'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <Clock className={`w-5 h-5 ${activeTab === 'history' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <Clock className={`w-5 h-5 ${activeTab === 'history' ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showHistoryDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Activity</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">My Rides</span>
         </button>
 
         <button
           onClick={handleChatClick}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'support'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
@@ -230,17 +230,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
         <button
           onClick={() => handleTabClick('profile')}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'profile'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <User className={`w-5 h-5 ${activeTab === 'profile' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <User className={`w-5 h-5 ${activeTab === 'profile' ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showProfileDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Profile</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Account</span>
         </button>
       </div>
     );
@@ -253,17 +253,17 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const showProfileDot = actionDots.profile && !seenTabs.profile && activeTab !== 'profile';
 
     return (
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-3 py-2 grid grid-cols-4 gap-1 items-center max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
+      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-3 py-1.5 grid grid-cols-4 gap-1 items-center max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
         <button
           onClick={() => handleTabClick('home')}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'home'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <Navigation className={`w-5 h-5 ${activeTab === 'home' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <Navigation className={`w-5 h-5 ${activeTab === 'home' ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showDriveDot && <RedDot />}
           </div>
           <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Drive</span>
@@ -271,44 +271,44 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
         <button
           onClick={() => handleTabClick('history')}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'history'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <History className={`w-5 h-5 ${activeTab === 'history' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <History className={`w-5 h-5 ${activeTab === 'history' ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showHistoryDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">History</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">My Trips</span>
         </button>
 
         <button
           onClick={handleChatClick}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'support'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
             <MessageSquare className="w-5 h-5" />
             {showSupportDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Chat</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Messages</span>
         </button>
 
         <button
           onClick={() => handleTabClick('profile')}
-          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'profile'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <CreditCard className={`w-5 h-5 ${activeTab === 'profile' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <CreditCard className={`w-5 h-5 ${activeTab === 'profile' ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showProfileDot && <RedDot />}
           </div>
           <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Profile</span>
@@ -337,72 +337,72 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const isSettingsLogsActive = ['settings', 'logs', 'audit'].includes(activeTab);
 
     return (
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-5 py-2 grid grid-cols-4 gap-1 sm:gap-2 items-center max-w-2xl mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
+      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-5 py-1.5 grid grid-cols-4 gap-1 sm:gap-2 items-center max-w-2xl mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
         <button
           onClick={() => handleTabClick('dashboard')}
-          title="Overview & Live Monitoring"
-          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          title="Home & Live Shuttle Map"
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'dashboard' || activeTab === 'map'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <LayoutDashboard className={`w-5 h-5 ${activeTab === 'dashboard' || activeTab === 'map' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <LayoutDashboard className={`w-5 h-5 ${activeTab === 'dashboard' || activeTab === 'map' ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showDashboardDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Overview</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Home</span>
         </button>
 
         <button
           onClick={() => handleTabClick(isOperationsActive ? activeTab : 'ebikes')}
-          title="Fleet, Stations, Zones & Trips"
-          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          title="Shuttles, Stops, Areas & Trips"
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             isOperationsActive
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <Route className={`w-5 h-5 ${isOperationsActive ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <Route className={`w-5 h-5 ${isOperationsActive ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showOperationsDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Operations</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">
+            <span className="sm:hidden">Shuttles</span>
+            <span className="hidden sm:inline">Fleet & Stops</span>
+          </span>
         </button>
 
         <button
           onClick={() => handleTabClick(isAccountsSafetyActive ? activeTab : 'users')}
-          title="Accounts, Driver Approvals, RFID & Incident Reports"
-          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          title="Users, Drivers & Help Reports"
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             isAccountsSafetyActive
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <Users className={`w-5 h-5 ${isAccountsSafetyActive ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <Users className={`w-5 h-5 ${isAccountsSafetyActive ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showAccountsSafetyDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Accounts</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">People</span>
         </button>
 
         <button
           onClick={() => handleTabClick(isSettingsLogsActive ? activeTab : 'settings')}
-          title="Dispatch Settings & System Audit Logs"
-          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
+          title="App Rules & Activity History"
+          className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             isSettingsLogsActive
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
-              : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
+              : 'text-[#0D47A1]/75 hover:text-[#0D47A1] font-bold'
           }`}
         >
           <div className="relative flex items-center justify-center">
-            <Settings className={`w-5 h-5 ${isSettingsLogsActive ? 'text-white' : 'text-[#0D47A1]/70'}`} />
+            <Settings className={`w-5 h-5 ${isSettingsLogsActive ? 'text-white' : 'text-[#0D47A1]/75'}`} />
             {showSettingsLogsDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">
-            <span className="sm:hidden">Settings</span>
-            <span className="hidden sm:inline">Settings & Logs</span>
-          </span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Settings</span>
         </button>
       </div>
     );

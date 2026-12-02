@@ -265,19 +265,19 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setGuideRole('user')}
-                  className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                     guideRole === 'user'
                       ? 'bg-[#0D47A1] text-white shadow-sm'
                       : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
                   <MapPin className="w-3.5 h-3.5" />
-                  <span>User Guide</span>
+                  <span>Rider Guide</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setGuideRole('driver')}
-                  className={`flex-1 py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                     guideRole === 'driver'
                       ? 'bg-[#0D47A1] text-white shadow-sm'
                       : 'text-slate-600 hover:bg-slate-100'
@@ -294,9 +294,9 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-amber-400 text-slate-900 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
                       Step 1
                     </span>
-                    <h4 className="text-sm font-black text-[#0D47A1]">Select Your Pickup & Drop-off</h4>
+                    <h4 className="text-sm font-black text-[#0D47A1]">Pick Your Area, Stops & Riders</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Choose your nearest official shuttle station along the route (e.g., City Hall, Olivarez Plaza, Tagaytay National High School) and set your group size.
+                      On the Home tab, choose your area (or tap &quot;Find My Area&quot;), then follow Step 1 (Pickup Stop), Step 2 (Where are you going?), and Step 3 (1, 2, or 3 People).
                     </p>
                   </div>
 
@@ -304,9 +304,9 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-emerald-300">
                       Step 2
                     </span>
-                    <h4 className="text-sm font-black text-emerald-800">Request a 100% Free Ride</h4>
+                    <h4 className="text-sm font-black text-emerald-800">Tap &quot;Request Free Shuttle&quot;</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Tap &quot;Book Free Ride&quot;. There is NO fare, payment, or credit card required. The nearest available electric shuttle on duty will be automatically dispatched.
+                      Every ride is 100% free—no fare or card needed. An available shuttle driver in your area will receive your request right away.
                     </p>
                   </div>
 
@@ -314,16 +314,16 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-indigo-100 text-indigo-800 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-indigo-300">
                       Step 3
                     </span>
-                    <h4 className="text-sm font-black text-indigo-800">Track Shuttle & Hop Aboard</h4>
+                    <h4 className="text-sm font-black text-indigo-800">Follow Your Ride Live</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Watch the e-shuttle arrive on your live GPS map. Hop aboard safely when it pulls into the station bay, and enjoy your quiet, eco-friendly trip!
+                      Watch the 4-step tracker (1. Sent → 2. Coming → 3. Arrived → 4. On Ride) on the live map, message or call your driver if needed, and hop on safely!
                     </p>
                   </div>
 
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2">
                     <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Safety Tip:</strong> An Emergency SOS button is always available in the app during your trip if you ever need urgent support.
+                      <strong>Helpful Tip:</strong> Tap &quot;Use Closest Pickup Stop&quot; if you are unsure which stop is nearest, and use the Emergency button anytime you need urgent help.
                     </span>
                   </div>
                 </div>
@@ -333,9 +333,9 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-purple-100 text-purple-800 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-purple-300">
                       Step 1
                     </span>
-                    <h4 className="text-sm font-black text-purple-800">Tap In with RFID or Go Online</h4>
+                    <h4 className="text-sm font-black text-purple-800">Tap &quot;Start Driving (Go On Duty)&quot;</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Tap your issued RFID card against the onboard scanner or tap &quot;Start Shift&quot; in the driver app to mark your e-shuttle available for service.
+                      Tap your RFID card on your shuttle or press the green &quot;Start Driving (Go On Duty)&quot; button on the Drive tab to start receiving ride requests.
                     </p>
                   </div>
 
@@ -343,9 +343,9 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-blue-100 text-blue-800 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-blue-300">
                       Step 2
                     </span>
-                    <h4 className="text-sm font-black text-[#0D47A1]">Receive User Pickups</h4>
+                    <h4 className="text-sm font-black text-[#0D47A1]">Accept & Pick Up Riders</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      When waiting users request a ride at a stop along your corridor, an alert sounds with their station stop and user count.
+                      Tap &quot;Accept This Ride&quot; on incoming requests, drive to the pickup stop, tap &quot;Step 1: I&apos;m at Pickup Stop&quot;, and tap &quot;Step 2: Picked Up&quot; when riders board.
                     </p>
                   </div>
 
@@ -353,9 +353,9 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-emerald-300">
                       Step 3
                     </span>
-                    <h4 className="text-sm font-black text-emerald-800">Complete Trip & Safe Drop-off</h4>
+                    <h4 className="text-sm font-black text-emerald-800">Tap &quot;Step 3: Finish Ride&quot;</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Drop off users at their designated station, tap &quot;Complete Trip&quot;, and your shuttle is immediately ready for subsequent users.
+                      Drop off riders at their stop and tap &quot;Step 3: Finish Ride&quot; so your shuttle seats open up for the next request.
                     </p>
                   </div>
                 </div>
