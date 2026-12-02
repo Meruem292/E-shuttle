@@ -2131,40 +2131,15 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
           {/* INTEGRATED LIVE MAP */}
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-sm font-black text-[#0D47A1] flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse shrink-0" />
-                  <MapPin className="w-4 h-4 text-[#0D47A1] shrink-0" />
-                  <span className="truncate">Live E-Shuttle & Driver Map</span>
-                </h2>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Real-time GPS tracking of active drivers ({onlineDrivers.length} online) and e-shuttles
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setActiveTab('logs')}
-                  title="View system activity audit trail and CRUD logs"
-                  className="px-3 py-1.5 bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD] rounded-xl text-[11px] sm:text-xs font-black uppercase transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
-                >
-                  <ClipboardList className="w-3.5 h-3.5 text-[#0D47A1] shrink-0" />
-                  <span>Audit Logs</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setEbikeSubTab('simulator');
-                    setActiveTab('ebikes');
-                  }}
-                  title="Simulate live GPS movement and hardware telemetry"
-                  className="px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[11px] sm:text-xs font-black uppercase transition-all flex items-center gap-1.5 shadow-md active:scale-95"
-                >
-                  <Cpu className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
-                  <span>GPS Simulator</span>
-                </button>
-              </div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-black text-[#0D47A1] flex items-center gap-2">
+                <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse shrink-0" />
+                <MapPin className="w-4 h-4 text-[#0D47A1] shrink-0" />
+                <span className="truncate">Live E-Shuttle & Driver Map</span>
+              </h2>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                Real-time GPS tracking of active drivers ({onlineDrivers.length} online) and e-shuttles
+              </p>
             </div>
 
             <AdminEBikeMap
