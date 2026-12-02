@@ -928,9 +928,9 @@ export const HomeMapBooking: React.FC = () => {
       />
 
       {/* Map Header Overlay */}
-      <div className="absolute top-0 left-0 right-0 z-20 p-4 pointer-events-none">
-        <div className="flex items-center justify-between pointer-events-auto max-w-md mx-auto">
-          <div className="flex items-center gap-2.5 bg-white/95 border-2 border-[#0D47A1] backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-lg">
+      <div className="absolute top-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-auto max-w-md mx-auto w-full">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 bg-white/95 border-2 border-[#0D47A1] backdrop-blur-md px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full shadow-lg min-w-0 overflow-hidden">
             <img
               src={appLogo}
               onError={(e) => {
@@ -938,21 +938,21 @@ export const HomeMapBooking: React.FC = () => {
                 (e.target as HTMLImageElement).src = officialLogoFallback;
               }}
               alt="E-Shuttle Logo"
-              className="w-7 h-7 rounded-full object-cover border border-[#0D47A1] shrink-0"
+              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover border border-[#0D47A1] shrink-0"
             />
-            <div>
-              <h1 className="font-black text-[#0D47A1] leading-none" style={{ fontSize: '18px' }}>E-Shuttle</h1>
-              <p className="text-[10px] text-[#0D47A1] font-bold">Transit Service</p>
+            <div className="min-w-0">
+              <h1 className="font-black text-[#0D47A1] leading-none text-sm sm:text-lg truncate">E-Shuttle</h1>
+              <p className="text-[9px] sm:text-[10px] text-[#0D47A1] font-bold truncate">Transit Service</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Online Drivers & Stations Badge */}
             <div
               title="E-Shuttles currently active in service"
-              className="flex items-center gap-1.5 bg-white/95 border-2 border-[#0D47A1] backdrop-blur-md px-3 py-1.5 rounded-full text-[#0D47A1] text-xs font-bold shadow-lg"
+              className="flex items-center gap-1 sm:gap-1.5 bg-white/95 border-2 border-[#0D47A1] backdrop-blur-md px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[#0D47A1] text-[10px] sm:text-xs font-bold shadow-lg whitespace-nowrap"
             >
-              <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping"></span>
+              <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping shrink-0"></span>
               <span className="hidden sm:inline">{displayOnlineDrivers.length} Shuttles Active</span>
               <span className="sm:hidden">{displayOnlineDrivers.length} Active</span>
             </div>
@@ -1059,9 +1059,9 @@ export const HomeMapBooking: React.FC = () => {
               activeBooking.status === 'RIDE_STARTED') && (
               <div className="space-y-4">
                 {/* Status Badge */}
-                <div className="flex items-center justify-between bg-[#E3F2FD] border-2 border-[#0D47A1] p-3 rounded-2xl">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-[#0D47A1] rounded-xl flex items-center justify-center text-white font-black text-xs uppercase shadow-md">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#E3F2FD] border-2 border-[#0D47A1] p-3 rounded-2xl">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 bg-[#0D47A1] rounded-xl flex items-center justify-center text-white font-black text-xs uppercase shadow-md shrink-0">
                       <Bike className="w-5 h-5 text-white" />
                     </div>
                     <div>
@@ -1114,18 +1114,18 @@ export const HomeMapBooking: React.FC = () => {
                 </div>
 
                 {/* Driver Info Card */}
-                <div className="flex items-center justify-between bg-[#F8FAFC] border border-[#0D47A1]/40 p-3 rounded-2xl">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-[#0D47A1] text-white rounded-full flex items-center justify-center text-xl font-black shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] border border-[#0D47A1]/40 p-3 rounded-2xl">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-12 h-12 bg-[#0D47A1] text-white rounded-full flex items-center justify-center text-xl font-black shadow-sm shrink-0">
                       {activeBooking.driverName?.charAt(0) || 'D'}
                     </div>
-                    <div>
-                      <h4 className="font-bold text-sm text-[#0D47A1]">{activeBooking.driverName || 'E-Shuttle Driver'}</h4>
-                      <p className="text-xs text-slate-500 font-medium">{sanitizeVehicleInfo(activeBooking.driverVehicleInfo)}</p>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-bold text-sm text-[#0D47A1] truncate">{activeBooking.driverName || 'E-Shuttle Driver'}</h4>
+                      <p className="text-xs text-slate-500 font-medium truncate">{sanitizeVehicleInfo(activeBooking.driverVehicleInfo)}</p>
                     </div>
                   </div>
-                  <div className="text-right space-y-1">
-                    <div className="flex items-center justify-end gap-1">
+                  <div className="text-right space-y-1 shrink-0">
+                    <div className="flex items-center justify-end gap-1 flex-wrap">
                       <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase">
                         <Users className="w-3 h-3" />
                         <span>{activeBooking.passengerCount || 1} Pax</span>
@@ -1139,14 +1139,14 @@ export const HomeMapBooking: React.FC = () => {
                 </div>
 
                 {/* Pickup & Destination Summary */}
-                <div className="space-y-2 text-xs bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/40">
-                  <div className="flex items-start gap-2">
+                <div className="space-y-2 text-xs bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/40 min-w-0">
+                  <div className="flex items-start gap-2 min-w-0">
                     <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">FROM</span>
-                    <span className="text-slate-700 font-medium truncate">{activeBooking.pickup.address}</span>
+                    <span className="text-slate-700 font-medium truncate min-w-0 flex-1">{activeBooking.pickup.address}</span>
                   </div>
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
                     <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">TO</span>
-                    <span className="text-slate-700 font-medium truncate">{activeBooking.destination.address}</span>
+                    <span className="text-slate-700 font-medium truncate min-w-0 flex-1">{activeBooking.destination.address}</span>
                   </div>
                 </div>
 
@@ -1170,7 +1170,7 @@ export const HomeMapBooking: React.FC = () => {
         <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-4 pb-2 animate-in fade-in duration-200">
           <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-5 shadow-2xl space-y-4 text-[#0D47A1]">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-3">
               <div>
                 <div className="flex items-center gap-2">
                   <Layers className="w-5 h-5 text-[#0D47A1]" />
@@ -1299,12 +1299,12 @@ export const HomeMapBooking: React.FC = () => {
         <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-4 pb-2 animate-in fade-in duration-200">
           <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-4 shadow-2xl space-y-3 text-[#0D47A1]">
             {/* Active Zone Header Banner (Hidden on mobile view as native device back button handles return to zone selection) */}
-            <div className="hidden sm:flex items-center justify-between bg-[#E3F2FD] border-2 border-[#0D47A1] p-3 rounded-2xl">
-              <div className="flex items-center gap-2 overflow-hidden">
+            <div className="hidden sm:flex items-center justify-between gap-2 bg-[#E3F2FD] border-2 border-[#0D47A1] p-3 rounded-2xl">
+              <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
                 <Layers className="w-4 h-4 text-[#0D47A1] shrink-0" />
-                <div className="truncate">
+                <div className="min-w-0 flex-1 truncate">
                   <span className="text-[9px] font-black text-[#0D47A1]/70 uppercase block leading-none">Operational Zone</span>
-                  <span className="text-sm font-black text-[#0D47A1] truncate">{activeZoneObj?.name || 'Selected Zone'}</span>
+                  <span className="text-sm font-black text-[#0D47A1] truncate block">{activeZoneObj?.name || 'Selected Zone'}</span>
                 </div>
               </div>
               <button
@@ -1337,7 +1337,7 @@ export const HomeMapBooking: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={handleSnapPickupToUserStation}
@@ -1412,23 +1412,23 @@ export const HomeMapBooking: React.FC = () => {
 
             {/* IN-ZONE & GPS VERIFIED SUCCESS BADGE */}
             {hasGpsAcquired && userLiveCoords && userLocationPickupMatch.isMatch && proximityCheck.isWithinRadius && proximityCheck.nearestStation && (!destination || destinationProximityCheck?.isWithinRadius) && (
-              <div className="bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-xl flex items-center justify-between text-[10px] text-emerald-800 font-bold">
-                <div className="flex items-center gap-1.5">
+              <div className="bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-xl flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-emerald-800 font-bold">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>GPS Matched with Pickup Station</span>
                 </div>
-                <span className="text-[9px] bg-emerald-200/80 px-2 py-0.5 rounded-md font-mono">
+                <span className="text-[9px] bg-emerald-200/80 px-2 py-0.5 rounded-md font-mono shrink-0">
                   {userLocationPickupMatch.distanceMeters}m from stop
                 </span>
               </div>
             )}
 
             {/* PICKUP LOCATION SELECTOR */}
-            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/40 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 overflow-hidden flex-1">
+            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/40 space-y-2 min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 overflow-hidden flex-1">
                   <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-1 rounded uppercase shrink-0">FROM</span>
-                  <div className="overflow-hidden">
+                  <div className="min-w-0 flex-1 overflow-hidden">
                     <div className="text-[10px] uppercase font-extrabold text-[#0D47A1] tracking-wider">
                       Pickup Station
                     </div>
@@ -1438,14 +1438,14 @@ export const HomeMapBooking: React.FC = () => {
               </div>
 
               {/* Action Buttons: Choose Station vs GPS vs Map */}
-              <div className="flex items-center gap-1.5 pt-1 border-t border-[#0D47A1]/30">
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#0D47A1]/30">
                 <button
                   type="button"
                   onClick={() => setShowPickupModal(true)}
                   title="Choose from official designated stations"
-                  className="flex-1 py-1.5 px-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[10px] font-black flex items-center justify-center gap-1 uppercase shadow-sm transition-all active:scale-95"
+                  className="flex-1 min-w-[120px] py-1.5 px-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[10px] font-black flex items-center justify-center gap-1 uppercase shadow-sm transition-all active:scale-95"
                 >
-                  <Layers className="w-3.5 h-3.5 text-white" />
+                  <Layers className="w-3.5 h-3.5 text-white shrink-0" />
                   <span>Choose Station</span>
                 </button>
 
@@ -1454,9 +1454,9 @@ export const HomeMapBooking: React.FC = () => {
                   onClick={handleUseCurrentGpsLocation}
                   disabled={isLocatingGps}
                   title="Use phone GPS"
-                  className="py-1.5 px-2.5 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-[10px] font-bold uppercase transition-all flex items-center gap-1 shadow-sm"
+                  className="py-1.5 px-2.5 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-[10px] font-bold uppercase transition-all flex items-center gap-1 shadow-sm shrink-0"
                 >
-                  <Crosshair className="w-3.5 h-3.5 text-current" />
+                  <Crosshair className="w-3.5 h-3.5 text-current shrink-0" />
                   <span>GPS</span>
                 </button>
 
@@ -1464,9 +1464,9 @@ export const HomeMapBooking: React.FC = () => {
                   type="button"
                   onClick={() => setIsSelectingOnMap('pickup')}
                   title="Select on map"
-                  className="py-1.5 px-2.5 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-[10px] font-bold uppercase transition-all flex items-center gap-1 shadow-sm"
+                  className="py-1.5 px-2.5 bg-white hover:bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] rounded-xl text-[10px] font-bold uppercase transition-all flex items-center gap-1 shadow-sm shrink-0"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-current" />
+                  <MapPin className="w-3.5 h-3.5 text-current shrink-0" />
                   <span>Map</span>
                 </button>
               </div>
@@ -1476,11 +1476,11 @@ export const HomeMapBooking: React.FC = () => {
             <div
               onClick={() => setShowDestinationModal(true)}
               title="Select drop-off station"
-              className="bg-[#F8FAFC] hover:bg-[#E3F2FD] rounded-2xl p-3 border border-[#0D47A1]/40 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+              className="bg-[#F8FAFC] hover:bg-[#E3F2FD] rounded-2xl p-3 border border-[#0D47A1]/40 flex items-center justify-between gap-2 cursor-pointer transition-colors min-w-0 overflow-hidden"
             >
-              <div className="flex items-center gap-2.5 overflow-hidden flex-1">
+              <div className="flex items-center gap-2.5 min-w-0 overflow-hidden flex-1">
                 <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-1 rounded uppercase shrink-0">TO</span>
-                <div className="overflow-hidden">
+                <div className="min-w-0 flex-1 overflow-hidden">
                   <div className="text-[10px] uppercase font-extrabold text-[#0D47A1] tracking-wider">
                     Destination Station
                   </div>
@@ -1489,15 +1489,15 @@ export const HomeMapBooking: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <span className="text-[10px] font-bold text-white bg-[#0D47A1] border border-[#0D47A1] px-2.5 py-1 rounded-xl uppercase flex items-center gap-1">
+              <span className="text-[10px] font-bold text-white bg-[#0D47A1] border border-[#0D47A1] px-2.5 py-1 rounded-xl uppercase flex items-center gap-1 shrink-0">
                 <Search className="w-3 h-3 text-white" />
                 <span>Choose</span>
               </span>
             </div>
 
             {/* PASSENGER QUANTITY SELECTOR (1 - 3 PASSENGERS PER REQUEST) */}
-            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/40 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/40 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <div className="w-7 h-7 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shrink-0">
                   <Users className="w-3.5 h-3.5" />
                 </div>
@@ -1519,13 +1519,13 @@ export const HomeMapBooking: React.FC = () => {
                       key={count}
                       type="button"
                       onClick={() => setPassengerCount(count)}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-black transition-all active:scale-95 border ${
+                      className={`px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black transition-all active:scale-95 border whitespace-nowrap ${
                         isSelected
                           ? 'bg-[#0D47A1] text-white border-[#0D47A1] shadow-sm'
                           : 'bg-white text-[#0D47A1] border-[#0D47A1]/40 hover:bg-[#E3F2FD]'
                       }`}
                     >
-                      {count} {count === 1 ? 'Pax' : 'Pax'}
+                      {count} Pax
                     </button>
                   );
                 })}
@@ -1534,9 +1534,9 @@ export const HomeMapBooking: React.FC = () => {
 
             {/* Route & Shuttle Preview Card */}
             {destination && (
-              <div className="bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-2xl p-3 flex items-center justify-between text-[#0D47A1] animate-in fade-in duration-200">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5">
+              <div className="bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-[#0D47A1] animate-in fade-in duration-200">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="inline-block bg-white text-[#0D47A1] border border-[#0D47A1] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
                       Free Shuttle
                     </span>
@@ -1548,7 +1548,7 @@ export const HomeMapBooking: React.FC = () => {
                   <div className="text-base font-black text-[#0D47A1]">Free Pooled Ride</div>
                   <div className="text-[10px] text-slate-600 font-medium">Designated Route • Max 3 seats/shuttle</div>
                 </div>
-                <div className="text-right space-y-0.5">
+                <div className="text-right space-y-0.5 shrink-0">
                   <div className="text-xs font-black text-[#0D47A1]">{distanceKm} km distance</div>
                   <div className="text-[11px] text-[#0D47A1] font-bold">~{estMinutes} mins trip</div>
                 </div>
@@ -1607,9 +1607,9 @@ export const HomeMapBooking: React.FC = () => {
       {showPickupModal && (
         <div className="fixed inset-0 z-50 bg-[#0D47A1]/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-md p-5 space-y-3.5 max-h-[85vh] flex flex-col shadow-2xl text-[#0D47A1]">
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-3">
-              <div>
-                <h3 className="text-base font-black text-[#0D47A1] flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-3">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-black text-[#0D47A1] flex items-center gap-2 truncate">
                   <MapPin className="w-4 h-4 text-[#0D47A1]" />
                   <span>Select Pick-up Station</span>
                 </h3>
@@ -1689,9 +1689,9 @@ export const HomeMapBooking: React.FC = () => {
                         <MapPin className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="text-sm font-bold text-[#0D47A1] truncate">{st.name}</div>
-                          <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <div className="text-sm font-bold text-[#0D47A1] truncate min-w-0">{st.name}</div>
+                          <div className="flex flex-wrap items-center gap-1 shrink-0">
                             {isUserAtStation ? (
                               <span className="text-[9px] font-mono font-black text-emerald-900 bg-emerald-200 border border-emerald-400 px-1.5 py-0.5 rounded animate-pulse">
                                 ✓ You are here
@@ -1733,15 +1733,15 @@ export const HomeMapBooking: React.FC = () => {
       {showDestinationModal && (
         <div className="fixed inset-0 z-50 bg-[#0D47A1]/30 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-md p-5 space-y-3.5 max-h-[85vh] flex flex-col shadow-2xl text-[#0D47A1]">
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-3">
-              <div>
-                <h3 className="text-base font-black text-[#0D47A1] flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[#0D47A1]" />
-                  <span>Select Destination Station</span>
+            <div className="flex items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-3">
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-black text-[#0D47A1] flex items-center gap-2 truncate">
+                  <MapPin className="w-4 h-4 text-[#0D47A1] shrink-0" />
+                  <span className="truncate">Select Destination Station</span>
                 </h3>
                 {activeZoneObj && (
-                  <div className="text-[10px] text-emerald-800 font-bold flex items-center gap-1 mt-0.5">
-                    <Crosshair className="w-3 h-3 text-emerald-600 animate-pulse" />
+                  <div className="text-[10px] text-emerald-800 font-bold flex items-center gap-1 mt-0.5 flex-wrap">
+                    <Crosshair className="w-3 h-3 text-emerald-600 animate-pulse shrink-0" />
                     <span>Zone: <b>{activeZoneObj.name}</b></span>
                     <span className="text-slate-400 font-normal">• {filteredDestinationStations.length} stops</span>
                   </div>
@@ -1749,7 +1749,7 @@ export const HomeMapBooking: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowDestinationModal(false)}
-                className="text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-2.5 py-1 rounded-lg bg-[#E3F2FD] text-xs font-bold uppercase flex items-center gap-1 border border-[#0D47A1] transition-colors"
+                className="text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-2.5 py-1 rounded-lg bg-[#E3F2FD] text-xs font-bold uppercase flex items-center gap-1 border border-[#0D47A1] transition-colors shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Close</span>
@@ -1795,9 +1795,9 @@ export const HomeMapBooking: React.FC = () => {
                       <MapPin className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="text-sm font-bold text-[#0D47A1] truncate">{st.name}</div>
-                        <span className="text-[9px] font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <div className="text-sm font-bold text-[#0D47A1] truncate min-w-0">{st.name}</div>
+                        <span className="text-[9px] font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">
                           {st.category || 'Stop'}
                         </span>
                       </div>

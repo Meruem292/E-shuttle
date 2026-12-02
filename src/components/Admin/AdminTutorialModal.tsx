@@ -397,15 +397,15 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white border-2 border-[#0D47A1] rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="bg-[#0D47A1] text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="bg-[#0D47A1] text-white p-4 sm:p-5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-amber-300 shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base sm:text-lg font-black tracking-tight">How to Use E-Shuttle</h2>
-                <span className="bg-amber-400 text-slate-900 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
+                <span className="bg-amber-400 text-slate-900 text-[10px] font-black uppercase px-2 py-0.5 rounded-full shrink-0">
                   Simple Walkthrough
                 </span>
               </div>
@@ -425,44 +425,44 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
         </div>
 
         {/* Role Selector Tabs */}
-        <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 overflow-x-auto shrink-0 text-xs">
+        <div className="bg-slate-50 border-b border-slate-200 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0 hidden sm:inline">
             Select Guide:
           </span>
-          <div className="flex items-center gap-1.5 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             <button
               onClick={() => handleRoleChange('admin')}
-              className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl font-bold transition-all text-center flex items-center justify-center gap-1.5 ${
+              className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-xl font-bold transition-all text-center flex items-center justify-center gap-1.5 text-[11px] sm:text-xs ${
                 selectedRole === 'admin'
                   ? 'bg-[#0D47A1] text-white shadow-sm'
                   : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
               }`}
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>Admin Guide ({adminSteps.length} Steps)</span>
             </button>
 
             <button
               onClick={() => handleRoleChange('user')}
-              className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl font-bold transition-all text-center flex items-center justify-center gap-1.5 ${
+              className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-xl font-bold transition-all text-center flex items-center justify-center gap-1.5 text-[11px] sm:text-xs ${
                 selectedRole === 'user'
                   ? 'bg-[#0D47A1] text-white shadow-sm'
                   : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
               }`}
             >
-              <Smartphone className="w-3.5 h-3.5" />
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
               <span>User Guide ({userSteps.length} Steps)</span>
             </button>
 
             <button
               onClick={() => handleRoleChange('driver')}
-              className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-xl font-bold transition-all text-center flex items-center justify-center gap-1.5 ${
+              className={`flex-1 sm:flex-initial px-2.5 sm:px-3 py-1.5 rounded-xl font-bold transition-all text-center flex items-center justify-center gap-1.5 text-[11px] sm:text-xs ${
                 selectedRole === 'driver'
                   ? 'bg-[#0D47A1] text-white shadow-sm'
                   : 'bg-white text-slate-600 hover:bg-slate-200 border border-slate-200'
               }`}
             >
-              <Bus className="w-3.5 h-3.5" />
+              <Bus className="w-3.5 h-3.5 shrink-0" />
               <span>Driver Guide ({driverSteps.length} Steps)</span>
             </button>
           </div>
@@ -552,7 +552,7 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
         </div>
 
         {/* Footer Navigation */}
-        <div className="bg-slate-50 border-t border-slate-200 px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-slate-50 border-t border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           {/* Step dots */}
           <div className="flex items-center gap-1.5">
             {activeStepList.map((_, idx) => (
@@ -576,11 +576,11 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
           </div>
 
           {/* Buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto">
             <button
               onClick={handlePrev}
               disabled={currentStep === 0}
-              className="hidden sm:inline-flex px-3 py-2 bg-white border border-slate-300 text-slate-700 font-bold text-xs rounded-xl items-center gap-1 disabled:opacity-40 hover:bg-slate-100 transition-colors"
+              className="inline-flex px-3 py-2 bg-white border border-slate-300 text-slate-700 font-bold text-xs rounded-xl items-center gap-1 disabled:opacity-40 hover:bg-slate-100 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Back</span>

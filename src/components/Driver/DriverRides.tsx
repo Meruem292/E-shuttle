@@ -61,15 +61,15 @@ export const DriverRides: React.FC = () => {
 
   return (
     <div className="h-full overflow-y-auto bg-[#E3F2FD] text-[#0D47A1] p-4 pb-36 max-w-md mx-auto space-y-4">
-      <div className="flex items-center justify-between pt-2">
-        <div>
-          <h2 className="text-xl font-black text-[#0D47A1]">
+      <div className="flex items-center justify-between gap-2 pt-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg sm:text-xl font-black text-[#0D47A1] truncate">
             <span>Pick-up & Drop-off History</span>
           </h2>
-          <p className="text-xs text-slate-500 font-medium">Completed user transit and distance log</p>
+          <p className="text-xs text-slate-500 font-medium truncate">Completed user transit and distance log</p>
         </div>
         <NotificationBellButton
-          className="bg-white border-2 border-[#0D47A1] text-[#0D47A1] shadow-md hover:bg-[#E3F2FD] p-2"
+          className="bg-white border-2 border-[#0D47A1] text-[#0D47A1] shadow-md hover:bg-[#E3F2FD] p-2 shrink-0"
           iconClassName="w-4 h-4 text-[#0D47A1]"
         />
       </div>
@@ -124,14 +124,14 @@ export const DriverRides: React.FC = () => {
             return (
               <div
                 key={ride.id}
-                className="bg-white border-2 border-[#0D47A1] hover:border-[#1565C0] rounded-2xl p-4 space-y-3 shadow-md transition-all text-[#0D47A1]"
+                className="bg-white border-2 border-[#0D47A1] hover:border-[#1565C0] rounded-2xl p-4 space-y-3 shadow-md transition-all text-[#0D47A1] overflow-hidden min-w-0"
               >
-                <div className="flex items-center justify-between border-b border-[#0D47A1]/30 pb-2">
-                  <div>
-                    <div className="text-xs font-bold text-[#0D47A1]">{ride.customerName || 'User'}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0D47A1]/30 pb-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-[#0D47A1] truncate">{ride.customerName || 'User'}</div>
                     <div className="text-[10px] text-slate-500 font-medium">{ride.distanceKm} km trip</div>
                   </div>
-                  <div className="text-right flex items-center gap-1 flex-wrap justify-end">
+                  <div className="text-right flex items-center gap-1 flex-wrap justify-end shrink-0">
                     <span className="inline-block text-[10px] font-extrabold text-white bg-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
                       👥 {ride.passengerCount || 1} Pax
                     </span>
@@ -150,14 +150,14 @@ export const DriverRides: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="space-y-1 text-xs text-slate-700">
-                  <div className="flex items-start gap-2">
+                <div className="space-y-1 text-xs text-slate-700 min-w-0">
+                  <div className="flex items-start gap-2 min-w-0">
                     <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1 py-0.5 rounded uppercase shrink-0">FROM</span>
-                    <span className="truncate font-medium">{ride.pickup?.address}</span>
+                    <span className="truncate font-medium min-w-0 flex-1">{ride.pickup?.address}</span>
                   </div>
-                  <div className="flex items-start gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
                     <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1 py-0.5 rounded uppercase shrink-0">TO</span>
-                    <span className="truncate font-medium">{ride.destination?.address}</span>
+                    <span className="truncate font-medium min-w-0 flex-1">{ride.destination?.address}</span>
                   </div>
                 </div>
 
@@ -167,7 +167,7 @@ export const DriverRides: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openSupportTicketsModal(linkedTicket.id)}
-                      className={`w-full py-1.5 px-3 rounded-xl text-xs font-black flex items-center justify-between transition-all ${
+                      className={`w-full py-1.5 px-3 rounded-xl text-xs font-black flex items-center justify-between gap-2 min-w-0 transition-all ${
                         linkedTicket.status === 'resolved' || linkedTicket.status === 'closed'
                           ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
                           : linkedTicket.status === 'dismissed'
@@ -175,17 +175,17 @@ export const DriverRides: React.FC = () => {
                           : 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 animate-pulse'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
                         {linkedTicket.status === 'resolved' || linkedTicket.status === 'closed' ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                         ) : (
-                          <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                          <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                         )}
-                        <span>
+                        <span className="truncate">
                           Report #{linkedTicket.ticketNumber} • {linkedTicket.status.toUpperCase().replace('_', ' ')}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase">
+                      <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase shrink-0">
                         <span>Track</span>
                         <ChevronRight className="w-3 h-3" />
                       </div>

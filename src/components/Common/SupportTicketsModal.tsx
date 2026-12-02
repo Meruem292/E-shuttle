@@ -484,7 +484,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in select-none">
       <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-2xl shadow-2xl flex flex-col overflow-hidden h-[92vh] max-h-[750px] relative">
         {/* Modal Header */}
-        <div className="bg-[#0D47A1] text-white px-4 py-3.5 flex items-center justify-between shrink-0 shadow-md">
+        <div className="bg-[#0D47A1] text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0 shadow-md">
           <div className="flex items-center gap-2.5 min-w-0">
             {selectedTicketId || isCreatingNew ? (
               <>
@@ -531,7 +531,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreatingNew(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl shadow transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl shadow transition-all active:scale-95 whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 <span>New Ticket</span>
@@ -566,7 +566,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                   <label className="text-xs font-black text-[#0D47A1] uppercase tracking-wider block">
                     Issue Category *
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {(Object.keys(INCIDENT_CATEGORIES) as IncidentCategory[]).map((catKey) => {
                       const item = INCIDENT_CATEGORIES[catKey];
                       const isSelected = category === catKey;
@@ -575,7 +575,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                           key={catKey}
                           type="button"
                           onClick={() => setCategory(catKey)}
-                          className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 transition-all ${
+                          className={`p-2.5 rounded-2xl border text-left flex items-center gap-2 min-w-0 transition-all ${
                             isSelected
                               ? 'bg-[#0D47A1] text-white border-[#0D47A1] shadow-md font-bold ring-2 ring-[#0D47A1]/30'
                               : 'bg-white text-slate-700 border-slate-200 hover:border-[#0D47A1]/50 hover:bg-slate-50'
@@ -594,7 +594,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                   <label className="text-xs font-black text-[#0D47A1] uppercase tracking-wider block">
                     Priority Level *
                   </label>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
                     {(['low', 'medium', 'high', 'emergency'] as TicketPriority[]).map((p) => {
                       const isSelected = priority === p;
                       return (
@@ -710,41 +710,41 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
             /* VIEW 2: TICKET DETAILS & RESPONSE / ACTIONS */
             <div className="flex-1 flex flex-col overflow-y-auto">
               {/* Status Pipeline Visualizer */}
-              <div className="bg-[#0D47A1]/5 border-b border-slate-200 px-4 py-3 shrink-0">
+              <div className="bg-[#0D47A1]/5 border-b border-slate-200 px-3 sm:px-4 py-3 shrink-0">
                 <div className="flex items-center justify-between max-w-lg mx-auto">
                   {/* Step 1 */}
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-[#0D47A1] text-white flex items-center justify-center text-[10px] font-black">
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <div className="w-6 h-6 rounded-full bg-[#0D47A1] text-white flex items-center justify-center text-[10px] font-black shrink-0">
                       ✓
                     </div>
-                    <div className="text-left">
-                      <span className="text-[10px] font-black text-[#0D47A1] uppercase block">Submitted</span>
-                      <span className="text-[9px] text-slate-400 font-semibold">{new Date(activeTicket.createdAt).toLocaleDateString()}</span>
+                    <div className="text-left min-w-0">
+                      <span className="text-[9px] sm:text-[10px] leading-tight font-black text-[#0D47A1] uppercase block">Submitted</span>
+                      <span className="text-[9px] text-slate-400 font-semibold block truncate">{new Date(activeTicket.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
 
-                  <div className={`h-0.5 flex-1 mx-3 ${activeTicket.status !== 'open' ? 'bg-[#0D47A1]' : 'bg-slate-200'}`} />
+                  <div className={`h-0.5 flex-1 mx-1 sm:mx-3 ${activeTicket.status !== 'open' ? 'bg-[#0D47A1]' : 'bg-slate-200'}`} />
 
                   {/* Step 2 */}
-                  <div className="flex items-center gap-2">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black ${
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
                       activeTicket.status === 'in_progress' || activeTicket.status === 'resolved' || activeTicket.status === 'dismissed' || activeTicket.status === 'closed'
                         ? 'bg-[#0D47A1] text-white'
                         : 'bg-slate-200 text-slate-500'
                     }`}>
                       2
                     </div>
-                    <div className="text-left">
-                      <span className="text-[10px] font-black text-slate-800 uppercase block">Under Review</span>
-                      <span className="text-[9px] text-slate-400 font-semibold">Dispatch</span>
+                    <div className="text-left min-w-0">
+                      <span className="text-[9px] sm:text-[10px] leading-tight font-black text-slate-800 uppercase block">Under Review</span>
+                      <span className="text-[9px] text-slate-400 font-semibold block truncate">Dispatch</span>
                     </div>
                   </div>
 
-                  <div className={`h-0.5 flex-1 mx-3 ${activeTicket.status === 'resolved' || activeTicket.status === 'dismissed' || activeTicket.status === 'closed' ? 'bg-[#0D47A1]' : 'bg-slate-200'}`} />
+                  <div className={`h-0.5 flex-1 mx-1 sm:mx-3 ${activeTicket.status === 'resolved' || activeTicket.status === 'dismissed' || activeTicket.status === 'closed' ? 'bg-[#0D47A1]' : 'bg-slate-200'}`} />
 
                   {/* Step 3 */}
-                  <div className="flex items-center gap-2">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black ${
+                  <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
                       activeTicket.status === 'resolved' || activeTicket.status === 'closed'
                         ? 'bg-emerald-600 text-white'
                         : activeTicket.status === 'dismissed'
@@ -753,11 +753,11 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                     }`}>
                       {activeTicket.status === 'resolved' || activeTicket.status === 'closed' ? '✓' : activeTicket.status === 'dismissed' ? '✕' : '3'}
                     </div>
-                    <div className="text-left">
-                      <span className="text-[10px] font-black uppercase block">
+                    <div className="text-left min-w-0">
+                      <span className="text-[9px] sm:text-[10px] leading-tight font-black uppercase block">
                         {activeTicket.status === 'dismissed' ? 'Dismissed' : 'Resolved'}
                       </span>
-                      <span className="text-[9px] text-slate-400 font-semibold">
+                      <span className="text-[9px] text-slate-400 font-semibold block truncate">
                         {activeTicket.resolvedAt || activeTicket.dismissedAt ? 'Completed' : 'Pending'}
                       </span>
                     </div>
@@ -768,7 +768,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
               {/* Ticket Overview Card */}
               <div className="bg-white border-b border-slate-200 p-4 shrink-0 shadow-sm space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="font-mono text-xs font-black text-[#0D47A1] bg-[#E3F2FD] px-2.5 py-1 rounded-lg border border-[#0D47A1]/20">
                       #{activeTicket.ticketNumber}
                     </span>
@@ -856,10 +856,10 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
 
                 {/* Linked Trip Snapshot Card */}
                 {activeTicket.tripSnapshot && (
-                  <div className="bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-2xl p-3 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
+                  <div className="bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-2xl p-3 space-y-2 text-xs min-w-0 overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5">
-                        <Bike className="w-3.5 h-3.5 text-[#0D47A1]" />
+                        <Bike className="w-3.5 h-3.5 text-[#0D47A1] shrink-0" />
                         <span className="text-[10px] font-black uppercase tracking-wider text-[#0D47A1]">
                           Trip Record
                         </span>
@@ -877,7 +877,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowTripDetails(!showTripDetails)}
-                          className="text-[10px] font-bold text-[#0D47A1] hover:underline flex items-center gap-0.5"
+                          className="text-[10px] font-bold text-[#0D47A1] hover:underline flex items-center gap-0.5 whitespace-nowrap"
                           title="Toggle full route, vehicle, and rider details"
                         >
                           <span>{showTripDetails ? 'Less Info' : 'More Info'}</span>
@@ -887,10 +887,10 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                     </div>
 
                     {/* Concise Route Overview */}
-                    <div className="flex items-center gap-1.5 font-bold text-[#0D47A1] text-xs">
-                      <span className="truncate">{activeTicket.tripSnapshot.pickupAddress || 'Pickup'}</span>
+                    <div className="flex items-center gap-1.5 font-bold text-[#0D47A1] text-xs min-w-0">
+                      <span className="truncate min-w-0 flex-1">{activeTicket.tripSnapshot.pickupAddress || 'Pickup'}</span>
                       <span className="shrink-0 text-slate-400 font-normal">➔</span>
-                      <span className="truncate">{activeTicket.tripSnapshot.destinationAddress || 'Drop-off'}</span>
+                      <span className="truncate min-w-0 flex-1">{activeTicket.tripSnapshot.destinationAddress || 'Drop-off'}</span>
                     </div>
 
                     {/* Expandable Extended Details */}
@@ -946,7 +946,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                 {/* Admin Notes Section */}
                 {currentUserRole === 'admin' ? (
                   <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="text-[11px] font-black text-[#0D47A1] uppercase tracking-wider">
                         Resolution Notes
                       </label>
@@ -954,7 +954,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                         type="button"
                         onClick={handleSaveNotes}
                         disabled={savingAdminNotes}
-                        className="text-[11px] font-black text-[#0D47A1] hover:underline"
+                        className="text-[11px] font-black text-[#0D47A1] hover:underline shrink-0"
                         title="Save resolution notes"
                       >
                         {savingAdminNotes ? 'Saving...' : 'Save Notes'}
@@ -1002,12 +1002,12 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleUpdateStatus('dismissed', adminNotesInput || 'Report reviewed and dismissed as non-actionable.')}
                         title="Dismiss report as non-actionable"
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black flex items-center gap-1 transition-colors"
+                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black flex items-center gap-1 transition-colors shrink-0"
                       >
                         <XCircle className="w-3.5 h-3.5 text-slate-500" />
                         <span>Dismiss</span>
@@ -1017,7 +1017,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                         type="button"
                         onClick={() => handleUpdateStatus('resolved', adminNotesInput || 'Issue investigated and resolved.')}
                         title="Mark issue as fully resolved"
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1 transition-colors shadow"
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1 transition-colors shadow shrink-0"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Resolve</span>
@@ -1028,11 +1028,11 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
 
                 {/* Follow up with Chat Button (if chat thread is hidden or channel not started yet) */}
                 {!showChatThread && (
-                  <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap sm:flex-nowrap items-center gap-2">
                     {activeTicket.status === 'resolved' ||
                     activeTicket.status === 'closed' ||
                     activeTicket.status === 'dismissed' ? (
-                      <div className="flex-1 py-2.5 px-3 bg-slate-100 text-slate-500 border border-slate-200 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 select-none">
+                      <div className="flex-1 min-w-0 py-2.5 px-3 bg-slate-100 text-slate-500 border border-slate-200 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 select-none text-center">
                         <span>🔒 Session Ended — Ticket {activeTicket.status}</span>
                       </div>
                     ) : (
@@ -1041,14 +1041,14 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                         onClick={handleConnectChat}
                         disabled={isConnectingChat}
                         title="Open dedicated chat channel with admin regarding this ticket"
-                        className="flex-1 py-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow transition-all active:scale-95"
+                        className="flex-1 min-w-0 py-2.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow transition-all active:scale-95"
                       >
                         {isConnectingChat ? (
                           <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                         ) : (
                           <>
-                            <MessageSquare className="w-4 h-4" />
-                            <span>{currentUserRole === 'admin' ? 'Chat Reporter' : 'Chat Admin'}</span>
+                            <MessageSquare className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{currentUserRole === 'admin' ? 'Chat Reporter' : 'Chat Admin'}</span>
                           </>
                         )}
                       </button>
@@ -1057,7 +1057,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                       type="button"
                       onClick={() => setSelectedTicketId(null)}
                       title="Back to all tickets"
-                      className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-2xl transition-colors"
+                      className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-2xl transition-colors shrink-0"
                     >
                       Back
                     </button>
@@ -1068,15 +1068,15 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
               {/* Chat Thread Section (When open) */}
               {showChatThread && (
                 <div className="flex-1 flex flex-col bg-[#F1F5F9] min-h-[300px]">
-                  <div className="p-3 bg-white border-b border-slate-200 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-[#0D47A1]" />
-                      <span className="text-xs font-black text-slate-800">Support Chat Conversation</span>
+                  <div className="p-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <MessageSquare className="w-4 h-4 text-[#0D47A1] shrink-0" />
+                      <span className="text-xs font-black text-slate-800 truncate">Support Chat Conversation</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setShowChatThread(false)}
-                      className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                      className="text-xs font-bold text-slate-500 hover:text-slate-800 shrink-0"
                     >
                       Hide Chat
                     </button>
@@ -1143,7 +1143,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                           value={threadInput}
                           onChange={(e) => setThreadInput(e.target.value)}
                           disabled={sendingMessage}
-                          className="flex-1 bg-slate-50 border-2 border-slate-200 focus:border-[#0D47A1] rounded-2xl px-3.5 py-2 text-xs text-slate-800 font-medium focus:outline-none transition-colors"
+                          className="flex-1 min-w-0 bg-slate-50 border-2 border-slate-200 focus:border-[#0D47A1] rounded-2xl px-3.5 py-2 text-xs text-slate-800 font-medium focus:outline-none transition-colors"
                         />
                         <button
                           type="submit"
@@ -1186,7 +1186,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                 </div>
 
                 {/* Status Filter Pills */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {[
                     {
                       id: 'active',
@@ -1248,19 +1248,19 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                       <div
                         key={ticket.id}
                         onClick={() => setSelectedTicketId(ticket.id)}
-                        className="bg-white border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl p-3.5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-3 group"
+                        className="bg-white border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl p-3.5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-2.5 sm:gap-3 group min-w-0 overflow-hidden"
                       >
                         <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[11px] font-black text-[#0D47A1] bg-[#E3F2FD] px-2 py-0.5 rounded-lg border border-[#0D47A1]/20">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <span className="font-mono text-[11px] font-black text-[#0D47A1] bg-[#E3F2FD] px-2 py-0.5 rounded-lg border border-[#0D47A1]/20 shrink-0">
                               #{ticket.ticketNumber}
                             </span>
-                            <span className="text-xs font-bold text-slate-700 flex items-center gap-1">
-                              <span>{catInfo.icon}</span>
+                            <span className="text-xs font-bold text-slate-700 flex items-center gap-1 min-w-0">
+                              <span className="shrink-0">{catInfo.icon}</span>
                               <span className="truncate">{catInfo.label}</span>
                             </span>
                             {ticket.tripSnapshot && (
-                              <span className="text-[10px] font-black text-[#0D47A1] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1">
+                              <span className="text-[10px] font-black text-[#0D47A1] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0">
                                 <Bike className="w-3 h-3" />
                                 <span>Tagged Trip</span>
                               </span>
@@ -1277,13 +1277,13 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                             {ticket.description}
                           </p>
 
-                          <div className="flex items-center gap-2 text-[10px] text-slate-400 font-medium">
-                            <Clock className="w-3 h-3 text-slate-400" />
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[10px] text-slate-400 font-medium">
+                            <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                             <span>{new Date(ticket.createdAt).toLocaleDateString()} at {new Date(ticket.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                             {currentUserRole === 'admin' && (
                               <>
                                 <span>•</span>
-                                <span className="font-bold text-slate-600">{ticket.reporterName}</span>
+                                <span className="font-bold text-slate-600 truncate">{ticket.reporterName}</span>
                               </>
                             )}
                           </div>
@@ -1304,7 +1304,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
         {/* Warning Dialog Modal */}
         {warningModalOpen && activeTicket && (
           <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in">
-            <div className="bg-white border-2 border-amber-500 rounded-3xl p-5 w-full max-w-md shadow-2xl space-y-4">
+            <div className="bg-white border-2 border-amber-500 rounded-3xl p-4 sm:p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
                   <AlertOctagon className="w-6 h-6" />
@@ -1356,7 +1356,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
         {/* Suspend Account Modal */}
         {suspendModalOpen && activeTicket && (
           <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in">
-            <div className="bg-white border-2 border-rose-600 rounded-3xl p-5 w-full max-w-md shadow-2xl space-y-4">
+            <div className="bg-white border-2 border-rose-600 rounded-3xl p-4 sm:p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                   <Ban className="w-6 h-6" />

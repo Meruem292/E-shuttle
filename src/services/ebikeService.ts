@@ -572,6 +572,9 @@ export async function unbindDriverFromEbike(
  * Auto-resolves driver pairing if an E-Bike has a scanned lastRfidCardUid
  * that belongs to a paired driver who is not currently assigned to the bike.
  */
+// Track recent auto-resolutions to prevent redundant multi-tab Firestore write loops
+const recentRfidAutoResolveMap = new Map<string, number>();
+
 export async function autoResolveRfidAssignment(
   bike: EBikeDevice,
   drivers: DriverProfile[]
@@ -585,21 +588,36 @@ export async function autoResolveRfidAssignment(
     (d) => d.rfidCardUid && normalizeRfidUid(d.rfidCardUid) === normalizedScannedRfid
   );
 
-  if (
-    matchingDriver &&
-    (bike.currentDriverId !== matchingDriver.uid ||
-      matchingDriver.availability !== 'ONLINE' ||
-      matchingDriver.activeEbikeId !== bike.deviceId)
-  ) {
+  if (!matchingDriver) return false;
+
+  // IMPORTANT: A driver who is 'ONLINE' or 'BUSY' (carrying pooled passengers) on this bike is already properly paired!
+  const isAlreadyPairedToThisBike =
+    bike.currentDriverId === matchingDriver.uid &&
+    matchingDriver.activeEbikeId === bike.deviceId &&
+    (matchingDriver.availability === 'ONLINE' || matchingDriver.availability === 'BUSY');
+
+  if (isAlreadyPairedToThisBike) {
+    return false;
+  }
+
+  // Only auto-resolve if the bike currently claims this RFID card AND the bike is not already bound to this driver
+  if (bike.currentDriverId !== matchingDriver.uid || matchingDriver.activeEbikeId !== bike.deviceId) {
+    const throttleKey = `${bike.deviceId}_${matchingDriver.uid}_${normalizedScannedRfid}`;
+    const lastAttempt = recentRfidAutoResolveMap.get(throttleKey) || 0;
+    if (Date.now() - lastAttempt < 15000) {
+      return false;
+    }
+    recentRfidAutoResolveMap.set(throttleKey, Date.now());
     await processRfidTapEvent(bike.deviceId, cleanRfid);
     return true;
   }
+
   return false;
 }
 
 /**
  * Update Live GPS Telemetry for an E-Bike (from ESP32 or Simulator)
- * Automatically syncs with Driver's live location and active customer booking.
+ * Automatically syncs with Driver's live location and active customer bookings.
  */
 export async function updateEBikeGpsLocation(
   deviceId: string,
@@ -632,7 +650,7 @@ export async function updateEBikeGpsLocation(
     updatedAt: serverTimestamp(),
   });
 
-  // If a driver is currently assigned to this E-Bike, update driver location & active booking
+  // If a driver is currently assigned to this E-Bike, update driver location & active pooled bookings
   if (ebike.currentDriverId) {
     const driverRef = doc(db, 'drivers', ebike.currentDriverId);
     const driverSnap = await getDoc(driverRef);
@@ -645,12 +663,17 @@ export async function updateEBikeGpsLocation(
         updatedAt: serverTimestamp(),
       });
 
-      // If driver has an active booking, sync location to booking for customer live map tracking
-      if (driver.activeBookingId) {
-        const bookingRef = doc(db, 'bookings', driver.activeBookingId);
-        await updateDoc(bookingRef, {
+      const bookingIds = Array.isArray(driver.activeBookingIds) && driver.activeBookingIds.length > 0
+        ? driver.activeBookingIds
+        : driver.activeBookingId
+        ? [driver.activeBookingId]
+        : [];
+
+      for (const bId of bookingIds) {
+        if (!bId) continue;
+        await updateDoc(doc(db, 'bookings', bId), {
           driverLocation: locationData,
-        });
+        }).catch(() => {});
       }
     }
   }

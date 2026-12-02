@@ -208,7 +208,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
     <div className="space-y-2">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
         {/* Search Bar */}
-        <div className="relative flex-1">
+        <div className="relative flex-1 min-w-0">
           <input
             type="text"
             placeholder="Search address or landmark (e.g. Tagaytay National High)..."
@@ -221,7 +221,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
                 handleSearchLocation(e);
               }
             }}
-            className="w-full bg-[#E3F2FD]/50 border-2 border-[#0D47A1] rounded-xl pl-9 pr-20 py-1.5 text-xs text-[#0D47A1] font-bold focus:outline-none focus:bg-white placeholder:text-slate-400"
+            className="w-full min-w-0 bg-[#E3F2FD]/50 border-2 border-[#0D47A1] rounded-xl pl-9 pr-16 sm:pr-20 py-1.5 text-xs text-[#0D47A1] font-bold focus:outline-none focus:bg-white placeholder:text-slate-400"
           />
           <Search className="w-4 h-4 text-[#0D47A1] absolute left-2.5 top-2.5" />
           <button

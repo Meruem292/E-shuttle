@@ -693,17 +693,24 @@ export function listenToNearbySearchingBookings(
       snapshot.forEach((docSnap) => {
         const b = { id: docSnap.id, ...docSnap.data() } as Booking;
 
-        // Strict Zone Filtering:
-        // 1. If booking belongs to a specific zone, only drivers designated to that zone can receive it
-        if (b.zoneId && b.zoneId !== driverZoneId) {
-          return;
-        }
-        // 2. If driver is designated to a specific zone, driver can only receive bookings from that zone
-        if (driverZoneId && b.zoneId !== driverZoneId) {
+        // Zone Filtering:
+        // If both the booking and the driver have an operational zone assigned, they must match.
+        if (b.zoneId && driverZoneId && b.zoneId !== driverZoneId) {
           return;
         }
 
-        // Filter by radius if driver location is available
+        // If booking is in the driver's assigned zone (or either has no specific zone constraint),
+        // include it directly so GPS jitter between hardware simulator and browser GPS never makes requests disappear!
+        if (
+          (b.zoneId && driverZoneId && b.zoneId === driverZoneId) ||
+          !driverZoneId ||
+          !b.zoneId
+        ) {
+          results.push(b);
+          return;
+        }
+
+        // Fallback radius check
         if (driverLocation && b.pickup) {
           const dist = calculateDistanceKm(
             driverLocation.latitude,
@@ -711,13 +718,21 @@ export function listenToNearbySearchingBookings(
             b.pickup.latitude,
             b.pickup.longitude
           );
-          if (dist <= radiusKm) {
+          if (dist <= Math.max(radiusKm, 25)) {
             results.push(b);
           }
         } else {
           results.push(b);
         }
       });
+
+      // Sort oldest/first-in requests first so queue order is stable and never flickers
+      results.sort((a, b) => {
+        const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : new Date(a.createdAt || 0).getTime();
+        const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : new Date(b.createdAt || 0).getTime();
+        return tA - tB;
+      });
+
       callback(results);
     },
     (err) => {

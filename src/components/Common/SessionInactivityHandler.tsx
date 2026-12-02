@@ -44,9 +44,9 @@ export const SessionInactivityHandler: React.FC = () => {
   };
 
   // 1. Setup User Interaction Listeners (throttled)
-  // NOTE: Auto-logout applies ONLY to 'customer' (User) and 'driver' roles.
-  // Admin accounts remain continuously signed in to monitor live operations.
-  const isAutoLogoutRole = role === 'customer' || role === 'driver';
+  // NOTE: Auto-logout applies ONLY to 'admin' role.
+  // User (customer) and Driver accounts remain signed in to stay available for rides and push notifications.
+  const isAutoLogoutRole = role === 'admin';
 
   useEffect(() => {
     if (!currentUser || !role || !isAutoLogoutRole) {
@@ -126,9 +126,10 @@ export const SessionInactivityHandler: React.FC = () => {
         try {
           sessionStorage.setItem('eshuttle_session_expired_reason', 'inactivity_5min');
           sessionStorage.setItem('eshuttle_session_expired_time', Date.now().toString());
+          sessionStorage.setItem('eshuttle_session_expired_role', 'admin');
         } catch {}
 
-        toast.warning('Your session has expired due to 5 minutes of inactivity. Please sign in again.', {
+        toast.warning('Your admin session has expired due to 5 minutes of inactivity. Please sign in again.', {
           title: 'Session Expired',
           duration: 9000,
         });
@@ -168,11 +169,11 @@ export const SessionInactivityHandler: React.FC = () => {
   return (
     <div
       id="session-inactivity-warning-backdrop"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto"
     >
       <div
         id="session-inactivity-warning-modal"
-        className="w-full max-w-md bg-white border-2 border-[#0D47A1] rounded-3xl p-6 shadow-2xl space-y-5 text-[#0D47A1] relative"
+        className="w-full max-w-md bg-white border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5 text-[#0D47A1] relative my-auto min-w-0"
         role="alertdialog"
         aria-labelledby="session-warning-title"
         aria-describedby="session-warning-description"
@@ -227,7 +228,7 @@ export const SessionInactivityHandler: React.FC = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-3 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 pt-1">
           <button
             type="button"
             onClick={handleManualLogout}

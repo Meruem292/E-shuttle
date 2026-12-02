@@ -94,14 +94,14 @@ export const DriverProfile: React.FC = () => {
 
   return (
     <div className="h-full overflow-y-auto bg-[#E3F2FD] text-[#0D47A1] p-4 pb-36 max-w-md mx-auto space-y-5">
-      <div className="pt-2 flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-black text-[#0D47A1]">
+      <div className="pt-2 flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl font-black text-[#0D47A1] truncate">
             <span>Driver Profile</span>
           </h2>
-          <p className="text-xs text-slate-500 font-medium">RFID credentials, active E-Shuttle pairing, and driver status</p>
+          <p className="text-xs text-slate-500 font-medium truncate">RFID credentials, active E-Shuttle pairing, and driver status</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <NotificationBellButton
             className="bg-white border-2 border-[#0D47A1] text-[#0D47A1] shadow-md hover:bg-[#E3F2FD] p-2"
             iconClassName="w-4 h-4 text-[#0D47A1]"
@@ -135,13 +135,13 @@ export const DriverProfile: React.FC = () => {
       )}
 
       {/* Profile & Vehicle Card */}
-      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-[#0D47A1] rounded-2xl flex items-center justify-center text-white text-xl font-black shadow-md">
+      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl min-w-0 overflow-hidden">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-14 h-14 bg-[#0D47A1] rounded-2xl flex items-center justify-center text-white text-xl font-black shadow-md shrink-0">
             {driverProfile?.fullName?.charAt(0) || 'D'}
           </div>
-          <div>
-            <h3 className="text-base font-black text-[#0D47A1]">{driverProfile?.fullName || 'Driver'}</h3>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-black text-[#0D47A1] truncate">{driverProfile?.fullName || 'Driver'}</h3>
             <div className="flex items-center gap-2 mt-1">
               <span
                 className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${
@@ -162,13 +162,13 @@ export const DriverProfile: React.FC = () => {
             <span>Assigned Driver RFID Card</span>
           </div>
           {driverProfile?.rfidCardUid ? (
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-sm font-black text-[#0D47A1]">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="font-mono text-sm font-black text-[#0D47A1] break-all">
                 {driverProfile.rfidCardUid}
               </span>
               <span
                 title="Tap your RFID card on the E-Shuttle device reader to take over"
-                className="text-[9px] font-black text-white bg-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full"
+                className="text-[9px] font-black text-white bg-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full shrink-0"
               >
                 Tap to Take Over E-Shuttle
               </span>
@@ -203,12 +203,12 @@ export const DriverProfile: React.FC = () => {
 
         {/* Driver's License Card Section */}
         <div className="bg-[#F8FAFC] border border-[#0D47A1]/40 p-3.5 rounded-2xl space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="text-[10px] font-extrabold text-[#0D47A1] uppercase tracking-wider">
               Driver's License Card (Admin Validation)
             </span>
             <span
-              className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
+              className={`text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                 driverProfile?.driverLicenseCardUrl
                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                   : 'bg-amber-100 text-amber-800 border border-amber-300'
@@ -248,7 +248,7 @@ export const DriverProfile: React.FC = () => {
               {verificationResult && (
                 verificationResult.isOfficialLTO ? (
                   <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl space-y-1.5 text-emerald-900 text-xs">
-                    <div className="flex items-center gap-1.5 font-extrabold text-emerald-700">
+                    <div className="flex flex-wrap items-center gap-1.5 font-extrabold text-emerald-700">
                       <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                       <span>Official LTO License Verified</span>
                       <span className="ml-auto text-[10px] bg-emerald-200/70 text-emerald-900 px-2 py-0.5 rounded-full font-bold">
@@ -256,7 +256,7 @@ export const DriverProfile: React.FC = () => {
                       </span>
                     </div>
                     {verificationResult.detectedLicenseNumber && (
-                      <div className="flex items-center justify-between text-[11px] bg-white/90 p-1.5 rounded-lg border border-emerald-200 font-mono">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] bg-white/90 p-1.5 rounded-lg border border-emerald-200 font-mono">
                         <span className="text-emerald-800">Detected on Card:</span>
                         <span className="font-extrabold text-emerald-950">{verificationResult.detectedLicenseNumber}</span>
                       </div>
@@ -316,13 +316,13 @@ export const DriverProfile: React.FC = () => {
         </div>
 
         <div className="border-t border-[#0D47A1]/30 pt-3 space-y-2 text-xs text-slate-600">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 uppercase font-mono text-[10px] font-bold">Email:</span>
-            <span className="font-bold text-[#0D47A1]">{driverProfile?.email}</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-slate-400 uppercase font-mono text-[10px] font-bold shrink-0">Email:</span>
+            <span className="font-bold text-[#0D47A1] truncate min-w-0 text-right">{driverProfile?.email}</span>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 uppercase font-mono text-[10px] font-bold">Phone:</span>
-            <span className="font-bold text-[#0D47A1]">{driverProfile?.phone || '+63 919 888 9999'}</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-slate-400 uppercase font-mono text-[10px] font-bold shrink-0">Phone:</span>
+            <span className="font-bold text-[#0D47A1] truncate min-w-0 text-right">{driverProfile?.phone || '+63 919 888 9999'}</span>
           </div>
         </div>
       </div>
@@ -334,15 +334,15 @@ export const DriverProfile: React.FC = () => {
       <PasswordManagementCard />
 
       {/* FAQs & Service Route Information Card */}
-      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-          <div className="flex items-center gap-2">
-            <HelpCircle className="w-5 h-5 text-[#0D47A1]" />
+      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-xl min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 pb-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <HelpCircle className="w-5 h-5 text-[#0D47A1] shrink-0" />
             <span className="text-xs font-black text-[#0D47A1] uppercase tracking-wider">
               Route Info, FAQs & Developers
             </span>
           </div>
-          <span className="bg-amber-400 text-[#0D47A1] text-[9px] font-black uppercase px-2 py-0.5 rounded-full">
+          <span className="bg-amber-400 text-[#0D47A1] text-[9px] font-black uppercase px-2 py-0.5 rounded-full shrink-0">
             Driver Manual
           </span>
         </div>
@@ -367,57 +367,57 @@ export const DriverProfile: React.FC = () => {
         <div className="grid grid-cols-2 gap-2 text-xs">
           <button
             onClick={() => openFaqTab('routes')}
-            className="p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group"
+            className="p-2.5 sm:p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group min-w-0"
           >
             <div className="flex items-center justify-between w-full">
               <Bus className="w-4 h-4 text-[#0D47A1]" />
               <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
             </div>
-            <span className="font-extrabold text-[#0D47A1]">37 Fleet Route Specs</span>
+            <span className="font-extrabold text-[#0D47A1] leading-snug">37 Fleet Route Specs</span>
             <span className="text-[10px] text-slate-500 font-medium">TNHS Exits & City Hall Loop</span>
           </button>
 
           <button
             onClick={() => openFaqTab('faqs')}
-            className="p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group"
+            className="p-2.5 sm:p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group min-w-0"
           >
             <div className="flex items-center justify-between w-full">
               <HelpCircle className="w-4 h-4 text-[#0D47A1]" />
               <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
             </div>
-            <span className="font-extrabold text-[#0D47A1]">Driver FAQs & Safety</span>
+            <span className="font-extrabold text-[#0D47A1] leading-snug">Driver FAQs & Safety</span>
             <span className="text-[10px] text-slate-500 font-medium">Free fare policies</span>
           </button>
 
           <button
             onClick={() => openFaqTab('history')}
-            className="p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group"
+            className="p-2.5 sm:p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group min-w-0"
           >
             <div className="flex items-center justify-between w-full">
               <Info className="w-4 h-4 text-[#0D47A1]" />
               <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
             </div>
-            <span className="font-extrabold text-[#0D47A1]">Program Ordinance</span>
+            <span className="font-extrabold text-[#0D47A1] leading-snug">Program Ordinance</span>
             <span className="text-[10px] text-slate-500 font-medium">Mayor Brent Tolentino launch</span>
           </button>
 
           <button
             onClick={() => openFaqTab('about')}
-            className="p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group"
+            className="p-2.5 sm:p-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/40 border border-[#0D47A1]/30 rounded-2xl flex flex-col items-start gap-1 transition-all text-left group min-w-0"
           >
             <div className="flex items-center justify-between w-full">
               <Info className="w-4 h-4 text-[#0D47A1]" />
               <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
             </div>
-            <span className="font-extrabold text-[#0D47A1]">About Developer Team</span>
+            <span className="font-extrabold text-[#0D47A1] leading-snug">About Developer Team</span>
             <span className="text-[10px] text-slate-500 font-medium">Maria, Daniella, Sean & Wilma</span>
           </button>
         </div>
       </div>
 
       {/* Driver App Installation Card */}
-      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-2 shadow-xl">
-        <div className="flex items-center justify-between">
+      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-2 shadow-xl min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-black text-[#0D47A1] uppercase tracking-wider">Driver Terminal App</span>
           <PWAInstallButton variant="compact" />
         </div>

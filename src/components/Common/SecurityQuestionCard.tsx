@@ -42,13 +42,13 @@ export const SecurityQuestionCard: React.FC = () => {
   };
 
   return (
-    <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl">
-      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-        <div className="flex items-center gap-2">
+    <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 space-y-4 shadow-xl min-w-0 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+        <div className="flex items-center gap-2 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-[#E3F2FD] border border-[#0D47A1] text-[#0D47A1] flex items-center justify-center shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h4 className="text-xs font-black text-[#0D47A1] uppercase tracking-wider">
               Password Recovery Security Question
             </h4>
@@ -128,7 +128,7 @@ export const SecurityQuestionCard: React.FC = () => {
             <select
               value={selectedQuestion}
               onChange={(e) => setSelectedQuestion(e.target.value)}
-              className="w-full bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-xl p-2.5 text-xs text-[#0D47A1] font-semibold focus:outline-none focus:border-[#1565C0] focus:bg-white"
+              className="w-full max-w-full bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-xl p-2.5 text-xs text-[#0D47A1] font-semibold focus:outline-none focus:border-[#1565C0] focus:bg-white"
             >
               {SECURITY_QUESTIONS.map((q) => (
                 <option key={q} value={q} className="text-slate-800">
@@ -163,11 +163,11 @@ export const SecurityQuestionCard: React.FC = () => {
             <p className="text-[10px] text-slate-400 mt-1">At least 2 characters required.</p>
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
             <button
               type="submit"
               disabled={loading || answer.trim().length < 2}
-              className="flex-1 py-2.5 bg-[#0D47A1] hover:bg-[#1565C0] disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
+              className="flex-1 min-w-0 py-2.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all active:scale-95 flex items-center justify-center gap-2"
             >
               {loading ? (
                 'Saving...'

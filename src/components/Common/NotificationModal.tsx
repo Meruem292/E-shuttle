@@ -169,7 +169,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
         </div>
 
         {/* Quick Toolbar */}
-        <div className="bg-[#F0F7FF] px-4 py-2 border-b border-[#0D47A1]/15 flex items-center justify-between gap-2 text-xs">
+        <div className="bg-[#F0F7FF] px-4 py-2 border-b border-[#0D47A1]/15 flex flex-wrap items-center justify-between gap-2 text-xs">
           <button
             onClick={handleTestChime}
             title="Test synthetic notification chime"
@@ -179,7 +179,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
             <span>Test Sound</span>
           </button>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             {unreadCount > 0 && (
               <button
                 onClick={handleMarkAllRead}
@@ -301,7 +301,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                   {/* Full-Width Incident Action Bar so badges & button never wrap or cut words */}
                   {isSupportTicket && (
-                    <div className="mt-3 pt-2.5 border-t border-rose-200/70 flex items-center justify-between gap-2">
+                    <div className="mt-3 pt-2.5 border-t border-rose-200/70 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                         <span className="text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0">
                           {item.meta?.status
@@ -332,7 +332,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
 
                   {/* Full-Width Account & RFID Governance Action Bar */}
                   {!isSupportTicket && isAccountNotice && (
-                    <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                    <div className="mt-3 pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                         <span
                           className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 ${
@@ -374,7 +374,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({ isOpen, on
         </div>
 
         {/* Footer */}
-        <div className="p-3 bg-white border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="p-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
           <span>Real-time Transit & Safety Notifications</span>
           <button
             onClick={() => {

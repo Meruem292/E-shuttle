@@ -474,9 +474,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
       {/* Interactive Selection Banner Overlay */}
       {isSelectingLocation && (
-        <div className="absolute top-16 left-3 right-3 z-10 bg-white/95 backdrop-blur border-2 border-[#0D47A1] text-[#0D47A1] px-4 py-2.5 rounded-2xl shadow-xl flex items-center justify-between text-xs animate-pulse">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 bg-[#0D47A1] rounded-full animate-ping"></span>
+        <div className="absolute top-16 left-3 right-3 z-10 bg-white/95 backdrop-blur border-2 border-[#0D47A1] text-[#0D47A1] px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-2 text-xs animate-pulse">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 bg-[#0D47A1] rounded-full animate-ping shrink-0"></span>
             <span className="font-bold">Tap anywhere on map to select <b>{isSelectingLocation}</b></span>
           </div>
         </div>
@@ -485,8 +485,8 @@ export const MapView: React.FC<MapViewProps> = ({
       {/* NAVIGATION BANNER */}
       {showNavigationBanner && activeRouteInfo && (
         <div className="absolute top-16 left-3 right-3 z-10 max-w-md mx-auto animate-in slide-in-from-top duration-300">
-          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] text-[#0D47A1] rounded-2xl p-3.5 shadow-xl flex items-center justify-between gap-3">
-            <div className="w-11 h-11 bg-[#0D47A1] rounded-xl flex items-center justify-center shrink-0 shadow-md">
+          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] text-[#0D47A1] rounded-2xl p-2.5 sm:p-3.5 shadow-xl flex items-center justify-between gap-2 sm:gap-3">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 bg-[#0D47A1] rounded-xl flex items-center justify-center shrink-0 shadow-md">
               {renderTurnIcon(currentStep)}
             </div>
 
@@ -521,7 +521,7 @@ export const MapView: React.FC<MapViewProps> = ({
       <button
         onClick={handleRecenter}
         type="button"
-        className="absolute bottom-6 right-4 z-10 bg-white text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-3.5 py-2.5 rounded-2xl border-2 border-[#0D47A1] text-xs font-bold shadow-xl backdrop-blur active:scale-95 transition-all flex items-center gap-1.5 group"
+        className="absolute bottom-4 right-3 sm:bottom-6 sm:right-4 z-10 bg-white text-[#0D47A1] hover:bg-[#0D47A1] hover:text-white px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-2xl border-2 border-[#0D47A1] text-xs font-bold shadow-xl backdrop-blur active:scale-95 transition-all flex items-center gap-1.5 group"
         title="Recenter Map"
       >
         <Compass className="w-4 h-4 text-[#0D47A1] group-hover:text-white transition-colors" />

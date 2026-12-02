@@ -206,7 +206,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       <div
         id="global-toast-container"
         aria-live="polite"
-        className="fixed top-3 left-3 right-3 sm:left-auto sm:right-5 sm:top-5 z-[999999] pointer-events-none flex flex-col items-center sm:items-end gap-2.5 max-w-sm w-full mx-auto sm:mx-0"
+        className="fixed top-3 left-3 right-3 sm:left-auto sm:right-5 sm:top-5 z-[999999] pointer-events-none flex flex-col items-center sm:items-end gap-2.5 max-w-[calc(100vw-1.5rem)] sm:max-w-sm w-full mx-auto sm:mx-0"
       >
         {toasts.map((toastItem) => {
           const isSuccess = toastItem.type === 'success';

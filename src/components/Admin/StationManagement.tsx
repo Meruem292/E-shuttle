@@ -768,10 +768,10 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
 
           {/* Map Pinning Helper Overlay */}
           {isPinningMode && (
-            <div className="absolute top-3 left-3 right-3 z-20 max-w-md mx-auto bg-amber-500 text-white p-3 rounded-2xl shadow-2xl flex items-center justify-between gap-2 text-xs font-bold animate-in fade-in">
-              <div className="flex items-center gap-2">
+            <div className="absolute top-3 left-3 right-3 z-20 max-w-md mx-auto bg-amber-500 text-white p-3 rounded-2xl shadow-2xl flex flex-wrap items-center justify-between gap-2 text-xs font-bold animate-in fade-in">
+              <div className="flex items-center gap-2 min-w-0">
                 <Compass className="w-4 h-4 animate-spin shrink-0" />
-                <span>
+                <span className="break-words">
                   {pinningTargetType === 'dropoff_only'
                     ? 'Tap anywhere on map to pin a Drop-off point'
                     : 'Tap anywhere on map or pan to center point'}
@@ -827,10 +827,10 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
           </div>
 
           {/* Actions & Filters — Compact Mobile-First Toolbar */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto min-w-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto min-w-0">
               {/* Search */}
-              <div className="relative flex-1 sm:w-48">
+              <div className="relative flex-1 min-w-[140px] sm:w-48">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
                 <input
                   type="text"
@@ -860,12 +860,12 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+            <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto min-w-0">
               {/* Zone Filter */}
               <select
                 value={zoneFilter}
                 onChange={(e) => setZoneFilter(e.target.value)}
-                className="w-full sm:w-auto px-2.5 py-2 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none truncate"
+                className="w-full max-w-full min-w-0 sm:w-auto px-2.5 py-2 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none truncate"
               >
                 <option value="all">All Zones</option>
                 {zones.map((z) => (
@@ -879,7 +879,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full sm:w-auto px-2.5 py-2 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none truncate"
+                className="w-full max-w-full min-w-0 sm:w-auto px-2.5 py-2 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none truncate"
               >
                 <option value="all">All Categories</option>
                 <option value="terminal">Terminals</option>
@@ -909,7 +909,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
                 <div
                   key={`${st.id || 'st'}-${idx}`}
                   onClick={() => handleFocusStation(st)}
-                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-3 min-w-0 overflow-hidden ${
                     isSelected
                       ? 'bg-[#E3F2FD] border-[#0D47A1] shadow-md ring-2 ring-[#0D47A1]'
                       : 'bg-white border-[#0D47A1]/40 hover:border-[#0D47A1] hover:shadow-md'
@@ -996,7 +996,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
                   </div>
 
                   {/* Card Bottom / Action Bar */}
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-200/80 mt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 mt-1">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();

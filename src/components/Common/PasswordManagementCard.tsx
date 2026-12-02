@@ -174,15 +174,15 @@ export const PasswordManagementCard: React.FC<PasswordManagementCardProps> = ({
   return (
     <div
       id="password-management-card"
-      className={`bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl ${className}`}
+      className={`bg-white border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 space-y-4 shadow-xl min-w-0 overflow-hidden ${className}`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-2xl bg-[#E3F2FD] border border-[#0D47A1] text-[#0D47A1] flex items-center justify-center shrink-0 shadow-sm">
             <Lock className="w-4 h-4" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="font-black text-sm text-[#0D47A1]">
               {isAdminMasterView ? 'Admin Password & Rotation Policy' : 'Password & Security Rotation'}
             </h3>
@@ -222,15 +222,15 @@ export const PasswordManagementCard: React.FC<PasswordManagementCardProps> = ({
       </div>
 
       {/* Password Rotation Schedule Summary Box */}
-      <div className="bg-[#F8FAFC] border-2 border-slate-200 rounded-2xl p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#0D47A1]" />
+      <div className="bg-[#F8FAFC] border-2 border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <Calendar className="w-4 h-4 text-[#0D47A1] shrink-0" />
             <span className="text-xs font-black text-[#0D47A1] uppercase tracking-wide">
               Rotation Day Range: Every {globalPolicyDays} Days
             </span>
           </div>
-          <span className="text-[11px] font-mono font-bold text-slate-600">
+          <span className="text-[11px] font-mono font-bold text-slate-600 shrink-0">
             {status.daysSinceChange === 0
               ? 'Changed today'
               : `${status.daysSinceChange} day${status.daysSinceChange === 1 ? '' : 's'} ago`}
@@ -239,7 +239,7 @@ export const PasswordManagementCard: React.FC<PasswordManagementCardProps> = ({
 
         {/* Visual Rotation Lifecycle Progress Bar */}
         <div className="space-y-1">
-          <div className="flex justify-between text-[10px] font-bold text-slate-500">
+          <div className="flex flex-wrap justify-between gap-1 text-[10px] font-bold text-slate-500">
             <span>Password Age: {status.daysSinceChange} / {globalPolicyDays} days</span>
             <span>
               {status.isExpired
@@ -312,13 +312,13 @@ export const PasswordManagementCard: React.FC<PasswordManagementCardProps> = ({
           <button
             type="button"
             onClick={() => setIsPolicyEditorOpen(!isPolicyEditorOpen)}
-            className="w-full flex items-center justify-between text-xs font-black text-[#0D47A1] hover:text-[#1565C0]"
+            className="w-full flex items-center justify-between gap-2 text-left text-xs font-black text-[#0D47A1] hover:text-[#1565C0]"
           >
-            <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-[#0D47A1]" />
-              <span>Configure System Password Day Range Policy</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Sliders className="w-4 h-4 text-[#0D47A1] shrink-0" />
+              <span className="min-w-0">Configure System Password Day Range Policy</span>
             </div>
-            {isPolicyEditorOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            {isPolicyEditorOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
           </button>
 
           {isPolicyEditorOpen && (
@@ -348,8 +348,8 @@ export const PasswordManagementCard: React.FC<PasswordManagementCardProps> = ({
               </div>
 
               {/* Custom Day Range Input */}
-              <div className="flex items-center gap-2 pt-1">
-                <div className="flex-1">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-2 pt-1">
+                <div className="flex-1 min-w-0">
                   <label className="text-[10px] font-bold text-slate-500 uppercase">Custom Day Range (1-365 days):</label>
                   <input
                     type="number"
@@ -365,7 +365,7 @@ export const PasswordManagementCard: React.FC<PasswordManagementCardProps> = ({
                   type="button"
                   onClick={() => handleSavePolicyDays(parseInt(customDaysInput, 10) || DEFAULT_PASSWORD_EXPIRY_DAYS)}
                   disabled={isSavingPolicy}
-                  className="mt-4 py-2 px-4 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black shadow-sm active:scale-95 transition-all"
+                  className="py-2.5 px-4 w-full sm:w-auto bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black shadow-sm active:scale-95 transition-all shrink-0"
                 >
                   {isSavingPolicy ? 'Saving...' : 'Apply Range'}
                 </button>
@@ -475,7 +475,7 @@ export const PasswordManagementCard: React.FC<PasswordManagementCardProps> = ({
           {/* Real-time Checklist for New Password */}
           {newPass.length > 0 && (
             <div className="bg-[#E3F2FD]/50 p-2.5 rounded-xl border border-[#0D47A1]/20 space-y-1 text-[10px]">
-              <div className="flex items-center gap-1.5 font-bold">
+              <div className="flex flex-wrap items-center gap-1.5 font-bold">
                 <span className={newPass.length >= 6 ? 'text-emerald-600' : 'text-slate-400'}>
                   {newPass.length >= 6 ? '✓' : '○'} At least 6 characters
                 </span>

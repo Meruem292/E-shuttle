@@ -147,14 +147,14 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-sm animate-in fade-in select-none">
       <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-lg shadow-2xl flex flex-col overflow-hidden max-h-[90vh]">
         {/* Modal Header */}
-        <div className="bg-[#0D47A1] text-white px-4 py-3.5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="bg-[#0D47A1] text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-rose-500 flex items-center justify-center text-white shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm font-black">Report Incident / Support Issue</h2>
-              <p className="text-[10px] text-blue-100 font-bold">
+            <div className="min-w-0">
+              <h2 className="text-sm font-black truncate">Report Incident / Support Issue</h2>
+              <p className="text-[10px] text-blue-100 font-bold truncate">
                 Official report sent directly to E-Shuttle Admin Dispatch
               </p>
             </div>
@@ -164,7 +164,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
               setCreatedTicket(null);
               onClose();
             }}
-            className="p-1.5 hover:bg-white/20 rounded-xl transition-colors text-white"
+            className="p-1.5 hover:bg-white/20 rounded-xl transition-colors text-white shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -190,7 +190,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
             </div>
 
             <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-3.5 text-left text-xs space-y-1.5">
-              <div className="flex justify-between items-center text-[11px] font-bold text-slate-500">
+              <div className="flex flex-wrap justify-between items-center gap-1.5 text-[11px] font-bold text-slate-500">
                 <span>Category: <strong className="text-slate-800">{INCIDENT_CATEGORIES[createdTicket.category]?.label || createdTicket.category}</strong></span>
                 <span className="uppercase text-[#0D47A1] font-black">{createdTicket.priority} Priority</span>
               </div>
@@ -231,10 +231,10 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
           <form onSubmit={handleSubmit} className="p-4 overflow-y-auto space-y-3.5 text-xs">
             {/* Linked Trip Snapshot Card if reporting from Trip History */}
             {tripSnapshot && (
-              <div className="bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-2xl p-3 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
+              <div className="bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-2xl p-3 space-y-2 text-xs min-w-0 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5">
-                    <Bike className="w-3.5 h-3.5 text-[#0D47A1]" />
+                    <Bike className="w-3.5 h-3.5 text-[#0D47A1] shrink-0" />
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#0D47A1]">
                       Trip Record
                     </span>
@@ -248,17 +248,17 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowTripDetails(!showTripDetails)}
-                      className="text-[10px] font-bold text-[#0D47A1] hover:underline"
+                      className="text-[10px] font-bold text-[#0D47A1] hover:underline whitespace-nowrap"
                     >
                       {showTripDetails ? 'Less Info' : 'More Info'}
                     </button>
                   </div>
                 </div>
 
-                <div className="text-xs text-[#0D47A1] flex items-center gap-1.5 font-bold">
-                  <span className="truncate">{tripSnapshot.pickupAddress || 'Pickup'}</span>
+                <div className="text-xs text-[#0D47A1] flex items-center gap-1.5 font-bold min-w-0">
+                  <span className="truncate min-w-0 flex-1">{tripSnapshot.pickupAddress || 'Pickup'}</span>
                   <span className="shrink-0 text-slate-400 font-normal">➔</span>
-                  <span className="truncate">{tripSnapshot.destinationAddress || 'Drop-off'}</span>
+                  <span className="truncate min-w-0 flex-1">{tripSnapshot.destinationAddress || 'Drop-off'}</span>
                 </div>
 
                 {showTripDetails && (
@@ -297,7 +297,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
               <label className="block text-[11px] font-black text-[#0D47A1] uppercase mb-1.5">
                 Incident Category *
               </label>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {(Object.keys(INCIDENT_CATEGORIES) as IncidentCategory[]).map((catKey) => {
                   const info = INCIDENT_CATEGORIES[catKey];
                   const isSelected = category === catKey;
@@ -306,7 +306,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                       key={catKey}
                       type="button"
                       onClick={() => setCategory(catKey)}
-                      className={`p-2 rounded-xl text-left border-2 transition-all flex items-center gap-2 ${
+                      className={`p-2 rounded-xl text-left border-2 transition-all flex items-center gap-2 min-w-0 ${
                         isSelected
                           ? 'border-[#0D47A1] bg-[#E3F2FD] font-black text-[#0D47A1] shadow-sm'
                           : 'border-slate-200 bg-white text-slate-700 font-bold hover:bg-slate-50'
@@ -325,7 +325,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
               <label className="block text-[11px] font-black text-[#0D47A1] uppercase mb-1.5">
                 Urgency Priority *
               </label>
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
                 {[
                   { id: 'low', label: 'Low', color: 'bg-blue-100 text-blue-800' },
                   { id: 'medium', label: 'Medium', color: 'bg-amber-100 text-amber-800' },
@@ -336,7 +336,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setPriority(p.id as TicketPriority)}
-                    className={`flex-1 py-1.5 px-2 rounded-xl font-black text-[10px] uppercase border-2 transition-all ${
+                    className={`py-2 px-2 rounded-xl font-black text-[10px] uppercase border-2 transition-all ${
                       priority === p.id
                         ? 'border-[#0D47A1] shadow-sm ring-2 ring-[#0D47A1]/20 ' + p.color
                         : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -379,7 +379,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
             </div>
 
             {/* Optional Location & Shuttle details */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1 flex items-center gap-1">
                   <MapPin className="w-3 h-3 text-[#0D47A1]" /> Location (Optional)

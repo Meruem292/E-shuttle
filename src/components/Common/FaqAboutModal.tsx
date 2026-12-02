@@ -164,8 +164,8 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
       <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto text-[#0D47A1]">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#0D47A1] via-[#1565C0] to-[#0D47A1] text-white p-4 flex items-center justify-between border-b-2 border-amber-400 shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="bg-gradient-to-r from-[#0D47A1] via-[#1565C0] to-[#0D47A1] text-white p-3.5 sm:p-4 flex items-center justify-between gap-2 border-b-2 border-amber-400 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <img
               src={appLogo}
               onError={(e) => {
@@ -173,23 +173,23 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                 (e.target as HTMLImageElement).src = officialLogoFallback;
               }}
               alt="E-Shuttle Logo"
-              className="w-10 h-10 rounded-2xl object-cover border-2 border-white shadow"
+              className="w-10 h-10 rounded-2xl object-cover border-2 border-white shadow shrink-0"
             />
-            <div>
-              <h2 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-1.5">
-                <span>Tagaytay E-Shuttle Center</span>
-                <span className="bg-amber-400 text-[#0D47A1] text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow-sm">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-black tracking-tight flex flex-wrap items-center gap-1.5">
+                <span className="truncate">Tagaytay E-Shuttle Center</span>
+                <span className="bg-amber-400 text-[#0D47A1] text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow-sm shrink-0">
                   100% FREE
                 </span>
               </h2>
-              <p className="text-[11px] text-blue-100 font-medium">
+              <p className="text-[11px] text-blue-100 font-medium truncate">
                 Official FAQs, Route Information, History & Developers
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 bg-white/20 hover:bg-white/30 text-white rounded-full flex items-center justify-center transition-colors font-bold text-sm"
+            className="w-9 h-9 bg-white/20 hover:bg-white/30 text-white rounded-full flex items-center justify-center transition-colors font-bold text-sm shrink-0"
             title="Close modal"
           >
             <X className="w-5 h-5" />
@@ -197,60 +197,60 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
         </div>
 
         {/* Tab Selection */}
-        <div className="bg-[#E3F2FD] border-b border-[#0D47A1]/20 p-2 grid grid-cols-5 gap-1 text-[#0D47A1] shrink-0 font-bold text-xs">
+        <div className="bg-[#E3F2FD] border-b border-[#0D47A1]/20 p-2 flex flex-wrap sm:grid sm:grid-cols-5 gap-1 text-[#0D47A1] shrink-0 font-bold text-xs">
           <button
             onClick={() => setActiveTab('guide')}
-            className={`py-2 px-1 sm:px-2 rounded-xl flex items-center justify-center gap-1 transition-all ${
+            className={`py-1.5 sm:py-2 px-2.5 sm:px-2 min-w-0 rounded-xl flex items-center justify-center gap-1 transition-all ${
               activeTab === 'guide'
                 ? 'bg-[#0D47A1] text-white font-extrabold shadow'
                 : 'hover:bg-[#90CAF9]/40 text-[#0D47A1]'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">How to Use</span>
           </button>
           <button
             onClick={() => setActiveTab('faqs')}
-            className={`py-2 px-1 sm:px-2 rounded-xl flex items-center justify-center gap-1 transition-all ${
+            className={`py-1.5 sm:py-2 px-2.5 sm:px-2 min-w-0 rounded-xl flex items-center justify-center gap-1 transition-all ${
               activeTab === 'faqs'
                 ? 'bg-[#0D47A1] text-white font-extrabold shadow'
                 : 'hover:bg-[#90CAF9]/40 text-[#0D47A1]'
             }`}
           >
-            <HelpCircle className="w-3.5 h-3.5" />
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">FAQs</span>
           </button>
           <button
             onClick={() => setActiveTab('routes')}
-            className={`py-2 px-1 sm:px-2 rounded-xl flex items-center justify-center gap-1 transition-all ${
+            className={`py-1.5 sm:py-2 px-2.5 sm:px-2 min-w-0 rounded-xl flex items-center justify-center gap-1 transition-all ${
               activeTab === 'routes'
                 ? 'bg-[#0D47A1] text-white font-extrabold shadow'
                 : 'hover:bg-[#90CAF9]/40 text-[#0D47A1]'
             }`}
           >
-            <Bus className="w-3.5 h-3.5" />
+            <Bus className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Routes</span>
           </button>
           <button
             onClick={() => setActiveTab('history')}
-            className={`py-2 px-1 sm:px-2 rounded-xl flex items-center justify-center gap-1 transition-all ${
+            className={`py-1.5 sm:py-2 px-2.5 sm:px-2 min-w-0 rounded-xl flex items-center justify-center gap-1 transition-all ${
               activeTab === 'history'
                 ? 'bg-[#0D47A1] text-white font-extrabold shadow'
                 : 'hover:bg-[#90CAF9]/40 text-[#0D47A1]'
             }`}
           >
-            <Newspaper className="w-3.5 h-3.5" />
+            <Newspaper className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">History</span>
           </button>
           <button
             onClick={() => setActiveTab('about')}
-            className={`py-2 px-1 sm:px-2 rounded-xl flex items-center justify-center gap-1 transition-all ${
+            className={`py-1.5 sm:py-2 px-2.5 sm:px-2 min-w-0 rounded-xl flex items-center justify-center gap-1 transition-all ${
               activeTab === 'about'
                 ? 'bg-[#0D47A1] text-white font-extrabold shadow'
                 : 'hover:bg-[#90CAF9]/40 text-[#0D47A1]'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
+            <Users className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">About</span>
           </button>
         </div>
@@ -380,14 +380,14 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
 
               {/* Free Rides Highlights Banner */}
               <div className="bg-gradient-to-br from-emerald-500 to-teal-700 text-white rounded-2xl p-4 shadow-md space-y-2 relative overflow-hidden">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-amber-300" />
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
                     <h3 className="text-sm font-black uppercase tracking-wider">
                       100% Free E-Shuttle Service
                     </h3>
                   </div>
-                  <span className="bg-white/20 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border border-white/30">
+                  <span className="bg-white/20 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border border-white/30 shrink-0">
                     Tagaytay City Ordinance
                   </span>
                 </div>
@@ -488,11 +488,11 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
             <div className="space-y-4">
               {/* Fleet Overview Banner */}
               <div className="bg-[#0D47A1] text-white p-4 rounded-2xl shadow-md space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-xs font-black uppercase tracking-wider text-amber-300">
                     Fleet Allocation Overview
                   </span>
-                  <span className="bg-white/20 px-2.5 py-0.5 rounded-full text-[10px] font-bold">
+                  <span className="bg-white/20 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0">
                     Total: 37 Electric Units
                   </span>
                 </div>
@@ -514,14 +514,14 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
 
               {/* Route 1: Tagaytay City Hall Continuous Loop */}
               <div className="bg-white border-2 border-[#0D47A1]/30 rounded-2xl p-4 space-y-3 shadow-sm">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <div className="flex items-center gap-2">
-                    <Bus className="w-5 h-5 text-[#0D47A1]" />
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Bus className="w-5 h-5 text-[#0D47A1] shrink-0" />
                     <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1]">
                       1. Tagaytay City Hall Continuous Loop Route
                     </h3>
                   </div>
-                  <span className="bg-[#E3F2FD] text-[#0D47A1] text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-[#0D47A1]/30">
+                  <span className="bg-[#E3F2FD] text-[#0D47A1] text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-[#0D47A1]/30 shrink-0">
                     Loop Service
                   </span>
                 </div>
@@ -530,27 +530,27 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                 </p>
 
                 <div className="space-y-2 text-xs">
-                  <div className="p-2 bg-[#F8FAFC] border border-slate-200 rounded-xl flex items-center justify-between">
+                  <div className="p-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
                     <span className="font-bold text-[#0D47A1]">Tagaytay Velodrome</span>
                     <span className="text-[10px] text-slate-500">Sports complex & open fitness space</span>
                   </div>
-                  <div className="p-2 bg-[#F8FAFC] border border-slate-200 rounded-xl flex items-center justify-between">
+                  <div className="p-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
                     <span className="font-bold text-[#0D47A1]">City College of Tagaytay (CCT)</span>
                     <span className="text-[10px] text-slate-500">Public academic & higher education hub</span>
                   </div>
-                  <div className="p-2 bg-[#F8FAFC] border border-slate-200 rounded-xl flex items-center justify-between">
+                  <div className="p-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
                     <span className="font-bold text-[#0D47A1]">Tagaytay City Hall</span>
                     <span className="text-[10px] text-slate-500">Main administrative government center</span>
                   </div>
-                  <div className="p-2 bg-[#F8FAFC] border border-slate-200 rounded-xl flex items-center justify-between">
+                  <div className="p-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
                     <span className="font-bold text-[#0D47A1]">Old Tagaytay City Hall</span>
                     <span className="text-[10px] text-slate-500">Historical civic landmark</span>
                   </div>
-                  <div className="p-2 bg-[#F8FAFC] border border-slate-200 rounded-xl flex items-center justify-between">
+                  <div className="p-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
                     <span className="font-bold text-[#0D47A1]">Tagaytay Int'l Convention Center</span>
                     <span className="text-[10px] text-slate-500">Major conference & event venue</span>
                   </div>
-                  <div className="p-2 bg-[#F8FAFC] border border-slate-200 rounded-xl flex items-center justify-between">
+                  <div className="p-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
                     <span className="font-bold text-[#0D47A1]">Sigtuna Hall</span>
                     <span className="text-[10px] text-slate-500">Sister-city cultural landmark (Sigtuna, Sweden)</span>
                   </div>
@@ -559,14 +559,14 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
 
               {/* Route 2: Tagaytay National High School Route */}
               <div className="bg-white border-2 border-[#0D47A1]/30 rounded-2xl p-4 space-y-3 shadow-sm">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="w-5 h-5 text-blue-600" />
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <GraduationCap className="w-5 h-5 text-blue-600 shrink-0" />
                     <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1]">
                       2. Tagaytay National High School (TNHS) Routes
                     </h3>
                   </div>
-                  <span className="bg-blue-100 text-blue-800 text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-blue-300">
+                  <span className="bg-blue-100 text-blue-800 text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-blue-300 shrink-0">
                     Student Priority
                   </span>
                 </div>
@@ -615,11 +615,11 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
           {activeTab === 'history' && (
             <div className="space-y-4">
               <div className="bg-white border-2 border-[#0D47A1] rounded-2xl p-4 space-y-3 shadow-md">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-200 pb-2">
                   <span className="text-[10px] font-extrabold text-rose-700 uppercase tracking-widest bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                     Cavite Times Journal • 19 September 2025
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400">Press Release</span>
+                  <span className="text-[10px] font-bold text-slate-400 shrink-0">Press Release</span>
                 </div>
 
                 <h3 className="text-sm sm:text-base font-black text-[#0D47A1] leading-tight">
@@ -675,17 +675,17 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                   {developers.map((dev, idx) => (
                     <div
                       key={idx}
-                      className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2 flex flex-col justify-between"
+                      className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2 flex flex-col justify-between min-w-0"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-10 h-10 ${dev.color} text-white font-black text-sm rounded-xl flex items-center justify-center shadow-md`}
+                          className={`w-10 h-10 ${dev.color} text-white font-black text-sm rounded-xl flex items-center justify-center shadow-md shrink-0`}
                         >
                           {dev.avatar}
                         </div>
-                        <div>
-                          <h5 className="text-xs font-bold text-[#0D47A1]">{dev.name}</h5>
-                          <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 block mt-0.5">
+                        <div className="min-w-0 flex-1">
+                          <h5 className="text-xs font-bold text-[#0D47A1] truncate">{dev.name}</h5>
+                          <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 inline-block mt-0.5">
                             {dev.role}
                           </span>
                         </div>
@@ -703,7 +703,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                 <span className="text-[10px] font-extrabold text-[#0D47A1] uppercase tracking-wider">
                   Academic & Technology Partners
                 </span>
-                <div className="flex items-center justify-center gap-6 pt-1">
+                <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 pt-1">
                   <img src={scsLogo} alt="SCS Logo" className="h-10 object-contain drop-shadow" />
                   <img src={cctLogo} alt="CCT Logo" className="h-10 object-contain drop-shadow" />
                 </div>
@@ -716,13 +716,13 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
         </div>
 
         {/* Footer Bar */}
-        <div className="bg-[#E3F2FD] border-t border-[#0D47A1]/30 p-3 flex items-center justify-between shrink-0 text-xs text-[#0D47A1]">
-          <span className="text-[10px] font-bold text-[#0D47A1]">
+        <div className="bg-[#E3F2FD] border-t border-[#0D47A1]/30 p-3 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs text-[#0D47A1]">
+          <span className="text-[10px] font-bold text-[#0D47A1] min-w-0">
             Official Tagaytay City Free E-Shuttle Service
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-xs rounded-xl shadow uppercase tracking-wider transition-colors"
+            className="px-4 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-xs rounded-xl shadow uppercase tracking-wider transition-colors shrink-0"
           >
             Close
           </button>

@@ -288,7 +288,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in select-none">
         <div className="bg-white border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-lg h-[85vh] sm:h-[650px] shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom">
           {/* Drawer Header */}
-          <div className="bg-[#0D47A1] text-white px-4 py-3.5 flex items-center justify-between shrink-0 shadow-md">
+          <div className="bg-[#0D47A1] text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0 shadow-md">
             <div className="flex items-center gap-2.5 min-w-0">
               {activeChannelId ? (
                 <>
@@ -375,7 +375,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
 
           {/* Dedicated Admin Support Ticket Notice Banner */}
           {!activeChannelId && (
-            <div className="bg-[#E3F2FD] border-b border-[#0D47A1]/20 p-3 flex items-center justify-between gap-3 shrink-0">
+            <div className="bg-[#E3F2FD] border-b border-[#0D47A1]/20 p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shrink-0">
                   <Shield className="w-4 h-4 text-amber-300" />
@@ -474,7 +474,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
 
                         {/* Message Bubble */}
                         <div
-                          className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs font-semibold shadow-sm leading-relaxed whitespace-pre-line ${
+                          className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs font-semibold shadow-sm leading-relaxed whitespace-pre-line break-words min-w-0 ${
                             isMe
                               ? 'bg-[#0D47A1] text-white rounded-br-none'
                               : isAdmin
@@ -508,7 +508,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
                   }
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  className="flex-1 bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-2xl px-3.5 py-2 text-xs font-bold text-[#0D47A1] focus:outline-none focus:bg-white disabled:opacity-50 disabled:bg-slate-100"
+                  className="flex-1 min-w-0 bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-2xl px-3.5 py-2 text-xs font-bold text-[#0D47A1] focus:outline-none focus:bg-white disabled:opacity-50 disabled:bg-slate-100"
                 />
                 <button
                   type="submit"

@@ -1514,6 +1514,114 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     return 'N/A';
   };
 
+  const getTimestampMs = (ts: any): number => {
+    if (!ts) return 0;
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+    if (typeof ts === 'number') return ts;
+    if (typeof ts === 'string') {
+      const parsed = new Date(ts).getTime();
+      return isNaN(parsed) ? 0 : parsed;
+    }
+    return 0;
+  };
+
+  const getDayKey = (ts: any): string => {
+    const ms = getTimestampMs(ts);
+    const d = ms > 0 ? new Date(ms) : new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const todayDayKey = getDayKey(Date.now());
+
+  const formatDayLabel = (dayKey: string): string => {
+    if (!dayKey) return 'Unknown Date';
+    const [y, m, d] = dayKey.split('-').map(Number);
+    if (!y || !m || !d) return dayKey;
+    const dateObj = new Date(y, m - 1, d);
+    const formatted = dateObj.toLocaleDateString([], {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    if (dayKey === todayDayKey) {
+      return `Today (${formatted})`;
+    }
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = getDayKey(yesterday.getTime());
+    if (dayKey === yesterdayKey) {
+      return `Yesterday (${formatted})`;
+    }
+    return formatted;
+  };
+
+  const getDriverTripStats = (driverUid: string) => {
+    const driverBookings = allBookings
+      .filter((b) => b.driverId === driverUid)
+      .sort(
+        (a, b) =>
+          getTimestampMs(b.completedAt || b.createdAt) -
+          getTimestampMs(a.completedAt || a.createdAt)
+      );
+
+    const completedTrips = driverBookings.filter((b) => b.status === 'COMPLETED');
+    const activeTrips = driverBookings.filter((b) =>
+      ['DRIVER_ASSIGNED', 'DRIVER_ARRIVING', 'DRIVER_ARRIVED', 'RIDE_STARTED'].includes(b.status)
+    );
+
+    const byDayMap = new Map<
+      string,
+      { dayKey: string; label: string; tripsCount: number; passengersCount: number; trips: Booking[] }
+    >();
+
+    completedTrips.forEach((trip) => {
+      const key = getDayKey(trip.completedAt || trip.createdAt);
+      const pax = Math.max(1, Number(trip.passengerCount || 1));
+      const existing = byDayMap.get(key);
+      if (existing) {
+        existing.tripsCount += 1;
+        existing.passengersCount += pax;
+        existing.trips.push(trip);
+      } else {
+        byDayMap.set(key, {
+          dayKey: key,
+          label: formatDayLabel(key),
+          tripsCount: 1,
+          passengersCount: pax,
+          trips: [trip],
+        });
+      }
+    });
+
+    const dailyBreakdown = Array.from(byDayMap.values()).sort((a, b) =>
+      b.dayKey.localeCompare(a.dayKey)
+    );
+
+    const todayEntry = byDayMap.get(todayDayKey);
+    const todayTripsCount = todayEntry?.tripsCount || 0;
+    const todayPassengersCount = todayEntry?.passengersCount || 0;
+    const totalCompletedCount = completedTrips.length;
+    const totalPassengersCount = completedTrips.reduce(
+      (sum, t) => sum + Math.max(1, Number(t.passengerCount || 1)),
+      0
+    );
+
+    return {
+      driverBookings,
+      completedTrips,
+      activeTrips,
+      todayTripsCount,
+      todayPassengersCount,
+      totalCompletedCount,
+      totalPassengersCount,
+      dailyBreakdown,
+    };
+  };
+
   // Filter Computations
   const pendingDrivers = drivers.filter((d) => d.accountStatus === 'PENDING');
   const onlineDrivers = drivers.filter((d) => d.availability === 'ONLINE' || d.availability === 'BUSY');
@@ -1713,8 +1821,8 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl object-cover border-2 border-[#0D47A1] shadow-md shrink-0"
           />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <h1 className="text-sm sm:text-base font-black text-[#0D47A1] whitespace-nowrap">
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+              <h1 className="text-sm sm:text-base font-black text-[#0D47A1] truncate max-w-full">
                 {pageHeader.title}
               </h1>
               <button
@@ -1765,28 +1873,28 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
       {/* ACCOUNTS & SAFETY SUB-NAV PILLS */}
       {['users', 'customers', 'drivers', 'incidents'].includes(currentTab) && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-1">
           <button
             onClick={() => setActiveTab('users')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'users' || currentTab === 'customers' || currentTab === 'drivers'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Users className="w-4 h-4" />
+            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>User & Driver Accounts ({customersOnly.length + drivers.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('incidents')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'incidents'
                 ? 'bg-rose-600 text-white shadow-md'
                 : 'bg-white border-2 border-rose-600 text-rose-700 hover:bg-rose-50'
             }`}
           >
-            <ShieldAlert className="w-4 h-4" />
+            <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Safety & Incident Reports ({incidentTickets.length})</span>
           </button>
         </div>
@@ -1794,52 +1902,52 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
       {/* OPERATIONS SUB-NAV PILLS */}
       {['ebikes', 'stations', 'zones', 'rides'].includes(currentTab) && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-1">
           <button
             onClick={() => setActiveTab('ebikes')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'ebikes'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Cpu className="w-4 h-4" />
+            <Cpu className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>E-Shuttle Fleet</span>
           </button>
 
           <button
             onClick={() => setActiveTab('stations')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'stations'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Landmark className="w-4 h-4" />
+            <Landmark className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Stations</span>
           </button>
 
           <button
             onClick={() => setActiveTab('zones')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'zones'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Layers className="w-4 h-4" />
+            <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Service Zones</span>
           </button>
 
           <button
             onClick={() => setActiveTab('rides')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'rides'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Route className="w-4 h-4" />
+            <Route className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Trip History</span>
           </button>
         </div>
@@ -1847,28 +1955,28 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
       {/* SETTINGS & AUDIT LOGS SUB-NAV PILLS */}
       {['settings', 'logs', 'audit'].includes(currentTab) && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-1">
           <button
             onClick={() => setActiveTab('settings')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'settings'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Dispatch Settings</span>
           </button>
 
           <button
             onClick={() => setActiveTab('logs')}
-            className={`px-3.5 py-2 rounded-2xl font-black text-xs flex items-center gap-1.5 transition-all shadow-sm shrink-0 ${
+            className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm ${
               currentTab === 'logs' || currentTab === 'audit'
                 ? 'bg-[#0D47A1] text-white shadow-md'
                 : 'bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]'
             }`}
           >
-            <ClipboardList className="w-4 h-4" />
+            <ClipboardList className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Audit & Activity Logs</span>
           </button>
         </div>
@@ -1935,28 +2043,28 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           )}
 
           {/* KPI Stat Cards Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
             <div
               onClick={() => {
                 setUserTabRole('ALL');
                 setActiveTab('users');
               }}
               title="View all registered users and drivers"
-              className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-1 cursor-pointer transition-all shadow-md"
+              className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1]">Users & Drivers</span>
-                <Users className="w-4 h-4 text-[#0D47A1]" />
+              <div className="flex items-center justify-between gap-1 text-slate-500">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Users & Drivers</span>
+                <Users className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
-              <div className="text-2xl font-black text-[#0D47A1] flex items-baseline gap-2">
+              <div className="text-2xl font-black text-[#0D47A1] flex flex-wrap items-baseline gap-1.5">
                 <span>{customersOnly.length + drivers.length}</span>
                 {pendingDrivers.length > 0 && (
-                  <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-300">
+                  <span className="text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-300">
                     {pendingDrivers.length} Pending
                   </span>
                 )}
               </div>
-              <p className="text-[10px] text-slate-500 font-medium">{customersOnly.length} users • {drivers.length} drivers</p>
+              <p className="text-[10px] text-slate-500 font-medium truncate">{customersOnly.length} users • {drivers.length} drivers</p>
             </div>
 
             <div
@@ -1965,31 +2073,31 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 setActiveTab('users');
               }}
               title="View driver accounts and active statuses"
-              className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-1 cursor-pointer transition-all shadow-md"
+              className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
-              <div className="flex items-center justify-between text-[#0D47A1]">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1]">Active Drivers</span>
-                <Users className="w-4 h-4 text-[#0D47A1]" />
+              <div className="flex items-center justify-between gap-1 text-[#0D47A1]">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Active Drivers</span>
+                <Users className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
-              <div className="text-2xl font-black text-[#0D47A1] flex items-baseline gap-2">
+              <div className="text-2xl font-black text-[#0D47A1] flex flex-wrap items-baseline gap-2">
                 <span>{drivers.length}</span>
               </div>
-              <p className="text-[10px] text-[#0D47A1] font-bold">{onlineDrivers.length} Online Now</p>
+              <p className="text-[10px] text-[#0D47A1] font-bold truncate">{onlineDrivers.length} Online Now</p>
             </div>
 
             <div
               onClick={() => setActiveTab('incidents')}
               title="View reported incident tickets and safety reports"
-              className="bg-white border-2 border-rose-500 hover:bg-rose-50/50 rounded-2xl p-4 space-y-1 cursor-pointer transition-all shadow-md"
+              className="bg-white border-2 border-rose-500 hover:bg-rose-50/50 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
-              <div className="flex items-center justify-between text-rose-700">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-rose-800">Incident Tickets</span>
-                <ShieldAlert className="w-4 h-4 text-rose-600" />
+              <div className="flex items-center justify-between gap-1 text-rose-700">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-rose-800 truncate">Incident Tickets</span>
+                <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
               </div>
-              <div className="text-2xl font-black text-rose-700 flex items-baseline gap-2">
+              <div className="text-2xl font-black text-rose-700 flex flex-wrap items-baseline gap-2">
                 <span>{incidentTickets.length}</span>
               </div>
-              <p className="text-[10px] text-rose-700 font-bold">
+              <p className="text-[10px] text-rose-700 font-bold truncate">
                 Total Tickets
               </p>
             </div>
@@ -1997,51 +2105,51 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             <div
               onClick={() => setActiveTab('rides')}
               title="View ongoing pick-up & drop-off trips"
-              className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-1 cursor-pointer transition-all shadow-md"
+              className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
-              <div className="flex items-center justify-between text-[#0D47A1]">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1]">Ongoing Trips</span>
-                <Route className="w-4 h-4 text-[#0D47A1]" />
+              <div className="flex items-center justify-between gap-1 text-[#0D47A1]">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Ongoing Trips</span>
+                <Route className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
               <div className="text-2xl font-black text-[#0D47A1]">{activeBookings.length}</div>
-              <p className="text-[10px] text-slate-500 font-medium">Trips in transit now</p>
+              <p className="text-[10px] text-slate-500 font-medium truncate">Trips in transit now</p>
             </div>
 
             <div
               onClick={() => setActiveTab('rides')}
               title="View completed trips archive"
-              className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-1 cursor-pointer transition-all shadow-md"
+              className="col-span-2 sm:col-span-1 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3 sm:p-4 space-y-1 cursor-pointer transition-all shadow-md min-w-0"
             >
-              <div className="flex items-center justify-between text-[#0D47A1]">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1]">Completed Trips</span>
-                <CheckCircle className="w-4 h-4 text-[#0D47A1]" />
+              <div className="flex items-center justify-between gap-1 text-[#0D47A1]">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1] truncate">Completed Trips</span>
+                <CheckCircle className="w-4 h-4 text-[#0D47A1] shrink-0" />
               </div>
               <div className="text-2xl font-black text-[#0D47A1]">{completedBookings.length}</div>
-              <p className="text-[10px] text-slate-500 font-medium">Total finished trips</p>
+              <p className="text-[10px] text-slate-500 font-medium truncate">Total finished trips</p>
             </div>
           </div>
 
           {/* INTEGRATED LIVE MAP */}
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md">
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-black text-[#0D47A1] flex items-center gap-2">
                   <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse shrink-0" />
-                  <MapPin className="w-4 h-4 text-[#0D47A1]" />
-                  <span>Live E-Shuttle & Driver Map</span>
+                  <MapPin className="w-4 h-4 text-[#0D47A1] shrink-0" />
+                  <span className="truncate">Live E-Shuttle & Driver Map</span>
                 </h2>
                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                   Real-time GPS tracking of active drivers ({onlineDrivers.length} online) and e-shuttles
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setActiveTab('logs')}
                   title="View system activity audit trail and CRUD logs"
-                  className="px-3.5 py-1.5 bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD] rounded-xl text-xs font-black uppercase transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+                  className="px-3 py-1.5 bg-white border-2 border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD] rounded-xl text-[11px] sm:text-xs font-black uppercase transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
                 >
-                  <ClipboardList className="w-3.5 h-3.5 text-[#0D47A1]" />
+                  <ClipboardList className="w-3.5 h-3.5 text-[#0D47A1] shrink-0" />
                   <span>Audit Logs</span>
                 </button>
 
@@ -2051,9 +2159,9 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     setActiveTab('ebikes');
                   }}
                   title="Simulate live GPS movement and hardware telemetry"
-                  className="px-3.5 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black uppercase transition-all flex items-center gap-1.5 shadow-md active:scale-95"
+                  className="px-3 py-1.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-[11px] sm:text-xs font-black uppercase transition-all flex items-center gap-1.5 shadow-md active:scale-95"
                 >
-                  <Cpu className="w-3.5 h-3.5 text-[#90CAF9]" />
+                  <Cpu className="w-3.5 h-3.5 text-[#90CAF9] shrink-0" />
                   <span>GPS Simulator</span>
                 </button>
               </div>
@@ -2090,23 +2198,23 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 <p className="text-[11px] text-slate-500 font-medium">New user pick-up requests and assigned trips will appear here.</p>
               </div>
             ) : (
-              <div className="grid gap-3">
+              <div className="grid gap-3 min-w-0">
                 {activeBookings.slice(0, 4).map((booking) => (
                   <div
                     key={booking.id}
                     onClick={() => setSelectedBookingModal(booking)}
-                    className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-3 shadow-md cursor-pointer transition-all text-[#0D47A1]"
+                    className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-3 shadow-md cursor-pointer transition-all text-[#0D47A1] min-w-0 overflow-hidden"
                   >
-                    <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-2">
-                      <div>
-                        <span className="text-[10px] font-extrabold text-[#0D47A1] uppercase tracking-wider bg-[#E3F2FD] px-2 py-0.5 rounded-full border border-[#0D47A1]">
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#0D47A1]/20 pb-2">
+                      <div className="min-w-0 flex-1">
+                        <span className="inline-block text-[10px] font-extrabold text-[#0D47A1] uppercase tracking-wider bg-[#E3F2FD] px-2 py-0.5 rounded-full border border-[#0D47A1]">
                           {booking.status}
                         </span>
-                        <h3 className="font-black text-sm text-[#0D47A1] mt-1">User: {booking.customerName}</h3>
-                        <p className="text-xs text-slate-500 font-medium">Driver: {booking.driverName || 'Searching for driver...'}</p>
+                        <h3 className="font-black text-sm text-[#0D47A1] mt-1 truncate">User: {booking.customerName}</h3>
+                        <p className="text-xs text-slate-500 font-medium truncate">Driver: {booking.driverName || 'Searching for driver...'}</p>
                       </div>
-                      <div className="text-right">
-                        <div className="flex items-center justify-end gap-1">
+                      <div className="text-right shrink-0">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
                           <span className="inline-block text-[10px] font-extrabold text-white bg-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full uppercase">
                             👥 {booking.passengerCount || 1} Pax
                           </span>
@@ -2118,14 +2226,14 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                       </div>
                     </div>
 
-                    <div className="space-y-1 text-xs text-slate-700">
-                      <div className="flex items-start gap-2">
+                    <div className="space-y-1 text-xs text-slate-700 min-w-0">
+                      <div className="flex items-start gap-2 min-w-0">
                         <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">PICKUP</span>
-                        <span className="truncate font-medium">{booking.pickup?.address}</span>
+                        <span className="truncate min-w-0 flex-1 font-medium">{booking.pickup?.address}</span>
                       </div>
-                      <div className="flex items-start gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
                         <span className="text-[9px] font-mono font-bold text-white bg-[#1565C0] px-1.5 py-0.5 rounded uppercase shrink-0">DEST</span>
-                        <span className="truncate font-medium">{booking.destination?.address}</span>
+                        <span className="truncate min-w-0 flex-1 font-medium">{booking.destination?.address}</span>
                       </div>
                     </div>
                   </div>
@@ -2135,7 +2243,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           </div>
 
           {/* Recent Activity Feed */}
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md">
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md overflow-hidden">
             <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">Recent Completed Trips</h3>
             {completedBookings.length === 0 ? (
               <p className="text-xs text-slate-500 italic">No completed trips recorded yet.</p>
@@ -2145,19 +2253,19 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   <div
                     key={ride.id}
                     onClick={() => setSelectedBookingModal(ride)}
-                    className="py-2.5 flex items-center justify-between text-xs cursor-pointer hover:bg-[#E3F2FD]/50 px-2 rounded-xl transition-colors"
+                    className="py-2.5 flex items-center justify-between gap-2 text-xs cursor-pointer hover:bg-[#E3F2FD]/50 px-1.5 sm:px-2 rounded-xl transition-colors min-w-0"
                   >
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-[#0D47A1] flex items-center gap-2">
-                        <span>{ride.customerName}</span>
-                        <span className="text-[10px] text-slate-500 font-normal">→ {ride.driverName || 'Driver'}</span>
+                    <div className="space-y-0.5 min-w-0 flex-1">
+                      <div className="font-bold text-[#0D47A1] flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                        <span className="truncate">{ride.customerName}</span>
+                        <span className="text-[10px] text-slate-500 font-normal truncate">→ {ride.driverName || 'Driver'}</span>
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate max-w-md">
+                      <div className="text-[10px] text-slate-500 truncate min-w-0 w-full">
                         {ride.pickup?.address} to {ride.destination?.address}
                       </div>
                     </div>
-                    <div className="text-right shrink-0 ml-2">
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 uppercase">
+                    <div className="text-right shrink-0">
+                      <span className="inline-block text-[9px] sm:text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 uppercase">
                         COMPLETED
                       </span>
                       <div className="text-[9px] text-slate-400 mt-0.5">{formatDate(ride.createdAt)}</div>
@@ -2176,8 +2284,8 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       {(currentTab === 'users' || currentTab === 'customers' || currentTab === 'drivers') && (
         <div className="space-y-3 animate-in fade-in duration-200 w-full min-w-0">
           {/* Row 1: Single Compact Search + Status Filter Drawer Trigger + Create CTA */}
-          <div className="flex items-center gap-2 w-full">
-            <div className="relative flex-1 min-w-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full">
+            <div className="relative flex-1 min-w-[160px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -2201,7 +2309,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             <button
               type="button"
               onClick={() => setShowAccountFilterDrawer(true)}
-              className={`h-10 px-3 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 shadow-xs ${
+              className={`h-10 px-2.5 sm:px-3 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 shrink-0 transition-all active:scale-95 shadow-xs ${
                 accountStatusFilter !== 'ALL'
                   ? 'bg-[#E3F2FD] border-[#0D47A1] text-[#0D47A1]'
                   : 'bg-white border-[#0D47A1] text-[#0D47A1] hover:bg-[#E3F2FD]/60'
@@ -2224,7 +2332,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 setCreateError(null);
                 setShowCreateAccountModal(true);
               }}
-              className="h-10 px-3.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm active:scale-95 transition-all shrink-0 whitespace-nowrap"
+              className="h-10 px-3 sm:px-3.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm active:scale-95 transition-all shrink-0"
               title="Create a new user or driver account"
             >
               <Plus className="w-4 h-4" />
@@ -2232,8 +2340,8 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             </button>
           </div>
 
-          {/* Row 2: Single-Line Horizontal Scrollable Role Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 flex-nowrap">
+          {/* Row 2: Wrap-Safe Role Tabs */}
+          <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
             {[
               {
                 id: 'ALL' as const,
@@ -2263,7 +2371,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setUserTabRole(tab.id)}
-                  className={`px-3 py-2 rounded-xl font-black text-xs whitespace-nowrap shrink-0 transition-all ${
+                  className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl font-black text-[11px] sm:text-xs transition-all ${
                     isActive
                       ? tab.id === 'PENDING'
                         ? 'bg-amber-600 text-white shadow-sm'
@@ -2580,7 +2688,142 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           VIEW 4: RIDES LOG & HISTORIES
          ========================================================================= */}
       {currentTab === 'rides' && (
-        <div className="space-y-3 animate-in fade-in duration-200">
+        <div className="space-y-4 animate-in fade-in duration-200">
+          {/* DRIVER TOTAL TRIPS PER DAY & COMPLETED TRIPS SUMMARY BOARD */}
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 shadow-md space-y-3.5 text-[#0D47A1]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#0D47A1]/15 pb-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span className="px-2 py-0.5 rounded-md bg-[#0D47A1] text-white text-[10px] font-black uppercase tracking-wider">
+                    Daily Driver Performance
+                  </span>
+                  <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                    {formatDayLabel(todayDayKey)}
+                  </span>
+                </div>
+                <h3 className="text-sm sm:text-base font-black text-[#0D47A1] mt-1">
+                  Total Trips of Driver Per Day &amp; Completed Trips Overview
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Tap any driver card below to inspect their full day-by-day trip count and completed trip history.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="px-3 py-2 rounded-2xl bg-[#E3F2FD] border border-[#0D47A1]/30 text-center flex-1 sm:flex-initial">
+                  <span className="text-[9px] font-black uppercase text-[#0D47A1]/80 block">
+                    Trips Completed Today
+                  </span>
+                  <span className="text-lg font-black text-[#0D47A1] font-mono">
+                    {
+                      completedBookings.filter(
+                        (b) => getDayKey(b.completedAt || b.createdAt) === todayDayKey
+                      ).length
+                    }
+                  </span>
+                </div>
+                <div className="px-3 py-2 rounded-2xl bg-emerald-50 border border-emerald-300 text-center flex-1 sm:flex-initial">
+                  <span className="text-[9px] font-black uppercase text-emerald-800 block">
+                    All-Time Completed
+                  </span>
+                  <span className="text-lg font-black text-emerald-700 font-mono">
+                    {completedBookings.length}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {drivers.filter((d) => d.accountStatus === 'APPROVED').length === 0 ? (
+              <p className="text-xs text-slate-500 italic py-2">
+                No approved drivers available yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {drivers
+                  .filter((d) => d.accountStatus === 'APPROVED')
+                  .map((dr) => {
+                    const stats = getDriverTripStats(dr.uid);
+                    return (
+                      <div
+                        key={dr.uid}
+                        onClick={() => setSelectedDriverModal(dr)}
+                        className="p-3.5 rounded-2xl bg-[#F8FAFC] hover:bg-[#E3F2FD]/50 border-2 border-[#0D47A1]/30 hover:border-[#0D47A1] transition-all cursor-pointer space-y-2.5 shadow-xs min-w-0 overflow-hidden"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center font-black text-xs shrink-0">
+                              {dr.fullName?.charAt(0) || 'D'}
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="text-xs sm:text-sm font-black text-[#0D47A1] truncate">
+                                {dr.fullName}
+                              </h4>
+                              <p className="text-[10px] text-slate-500 font-semibold truncate">
+                                {dr.zoneName || 'All Zones'} · {sanitizeVehicleInfo(dr.vehicleInfo)}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                              dr.availability === 'ONLINE'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : dr.availability === 'BUSY'
+                                ? 'bg-blue-100 text-[#0D47A1]'
+                                : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {dr.availability || 'OFFLINE'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="bg-white border border-blue-200 rounded-xl p-2.5 text-center">
+                            <span className="text-[9px] font-black uppercase text-slate-500 block">
+                              Trips Today
+                            </span>
+                            <span className="text-xl font-black text-[#0D47A1] font-mono leading-tight">
+                              {stats.todayTripsCount}
+                            </span>
+                            <span className="text-[10px] font-bold text-blue-700 block">
+                              👥 {stats.todayPassengersCount} Pax Today
+                            </span>
+                          </div>
+                          <div className="bg-white border border-emerald-200 rounded-xl p-2.5 text-center">
+                            <span className="text-[9px] font-black uppercase text-slate-500 block">
+                              Total Completed
+                            </span>
+                            <span className="text-xl font-black text-emerald-700 font-mono leading-tight">
+                              {stats.totalCompletedCount}
+                            </span>
+                            <span className="text-[10px] font-bold text-emerald-800 block">
+                              👥 {stats.totalPassengersCount} Total Pax
+                            </span>
+                          </div>
+                        </div>
+
+                        {stats.dailyBreakdown.length > 0 && (
+                          <div className="pt-1 border-t border-slate-200/80 space-y-1">
+                            <span className="text-[9px] font-black uppercase text-slate-400 block">
+                              Recent Trips Per Day:
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              {stats.dailyBreakdown.slice(0, 3).map((day) => (
+                                <span
+                                  key={day.dayKey}
+                                  className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700"
+                                >
+                                  {day.label}: <strong className="text-[#0D47A1]">{day.tripsCount} trip{day.tripsCount === 1 ? '' : 's'}</strong> ({day.passengersCount} pax)
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+
           {/* Compact Search + Single-Line Status Filter Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="relative flex-1 min-w-0 sm:max-w-xs">
@@ -2594,12 +2837,12 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-nowrap pb-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
               {['ALL', 'ACTIVE', 'COMPLETED', 'CANCELLED'].map((st) => (
                 <button
                   key={st}
                   onClick={() => setRideStatusFilter(st)}
-                  className={`px-3 py-2 rounded-xl font-black text-[11px] uppercase tracking-wider whitespace-nowrap shrink-0 transition-colors ${
+                  className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl font-black text-[10px] sm:text-[11px] uppercase tracking-wider transition-colors ${
                     rideStatusFilter === st
                       ? 'bg-[#0D47A1] text-white shadow-sm'
                       : 'bg-white text-[#0D47A1] border border-[#0D47A1]/40 hover:bg-[#E3F2FD]'
@@ -2617,15 +2860,15 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               No pick-up & drop-off trips found matching filters.
             </div>
           ) : (
-            <div className="grid gap-3">
+            <div className="grid gap-3 min-w-0">
               {filteredRides.map((ride) => (
                 <div
                   key={ride.id}
                   onClick={() => setSelectedBookingModal(ride)}
-                  className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-4 space-y-3 shadow-md cursor-pointer transition-all text-[#0D47A1]"
+                  className="bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD]/30 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-md cursor-pointer transition-all text-[#0D47A1] min-w-0 overflow-hidden"
                 >
-                  <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-2">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                       <span
                         className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
                           ride.status === 'COMPLETED'
@@ -2643,31 +2886,31 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                       <span className="text-[10px] text-slate-500 font-bold">Trip Record</span>
                     </div>
 
-                    <div className="text-[10px] text-slate-500 font-medium">{formatDate(ride.createdAt)}</div>
+                    <div className="text-[10px] text-slate-500 font-medium shrink-0">{formatDate(ride.createdAt)}</div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs min-w-0">
+                    <div className="min-w-0">
                       <div className="text-[10px] text-slate-500 font-bold uppercase">User</div>
-                      <div className="font-black text-[#0D47A1]">{ride.customerName}</div>
-                      <div className="text-[10px] text-slate-500 font-medium">{ride.customerPhone || 'N/A'}</div>
+                      <div className="font-black text-[#0D47A1] truncate">{ride.customerName}</div>
+                      <div className="text-[10px] text-slate-500 font-medium truncate">{ride.customerPhone || 'N/A'}</div>
                     </div>
 
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-[10px] text-slate-500 font-bold uppercase">Driver</div>
-                      <div className="font-black text-[#0D47A1]">{ride.driverName || 'Searching...'}</div>
-                      <div className="text-[10px] text-slate-500 font-medium">{ride.driverVehicleInfo || 'Shuttle'}</div>
+                      <div className="font-black text-[#0D47A1] truncate">{ride.driverName || 'Searching...'}</div>
+                      <div className="text-[10px] text-slate-500 font-medium truncate">{ride.driverVehicleInfo || 'Shuttle'}</div>
                     </div>
                   </div>
 
-                  <div className="space-y-1 text-xs text-slate-700 bg-[#F8FAFC] p-2.5 rounded-xl border border-[#0D47A1]/30">
-                    <div className="flex items-start gap-2">
+                  <div className="space-y-1 text-xs text-slate-700 bg-[#F8FAFC] p-2.5 rounded-xl border border-[#0D47A1]/30 min-w-0">
+                    <div className="flex items-start gap-2 min-w-0">
                       <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">FROM</span>
-                      <span className="truncate font-medium">{ride.pickup?.address}</span>
+                      <span className="truncate min-w-0 flex-1 font-medium">{ride.pickup?.address}</span>
                     </div>
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-2 min-w-0">
                       <span className="text-[9px] font-mono font-bold text-white bg-[#1565C0] px-1.5 py-0.5 rounded uppercase shrink-0">TO</span>
-                      <span className="truncate font-medium">{ride.destination?.address}</span>
+                      <span className="truncate min-w-0 flex-1 font-medium">{ride.destination?.address}</span>
                     </div>
                   </div>
                 </div>
@@ -2709,14 +2952,14 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           </h2>
 
           {/* CARD 1: APP BRANDING & LOGO MANAGEMENT */}
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <ImageIcon className="w-5 h-5 text-[#0D47A1]" />
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 space-y-4 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <ImageIcon className="w-5 h-5 text-[#0D47A1] shrink-0" />
                 <h3 className="font-black text-sm text-[#0D47A1]">Application Logo & Branding</h3>
               </div>
               <span
-                className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
+                className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full shrink-0 ${
                   isCustomLogo
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                     : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -2727,8 +2970,8 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Current Logo Preview */}
-            <div className="flex items-center gap-4 bg-[#F8FAFC] p-3.5 rounded-2xl border-2 border-slate-200">
-              <div className="relative w-20 h-20 bg-white rounded-2xl overflow-hidden border-2 border-[#0D47A1] shadow-md shrink-0 flex items-center justify-center p-1">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 bg-[#F8FAFC] p-3.5 rounded-2xl border-2 border-slate-200">
+              <div className="relative w-16 h-16 sm:w-20 sm:h-20 bg-white rounded-2xl overflow-hidden border-2 border-[#0D47A1] shadow-md shrink-0 flex items-center justify-center p-1">
                 <img
                   src={activeAppLogo}
                   onError={(e) => {
@@ -2805,16 +3048,16 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           </div>
 
           {/* CARD 2: ADMIN PROFILE & USERNAME MANAGEMENT */}
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <UserCog className="w-5 h-5 text-[#0D47A1]" />
-                <div>
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 space-y-4 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <UserCog className="w-5 h-5 text-[#0D47A1] shrink-0" />
+                <div className="min-w-0">
                   <h3 className="font-black text-sm text-[#0D47A1]">Admin Profile & Credentials</h3>
                   <p className="text-[10px] text-slate-500 font-medium">Manage Admin profile details and custom username for login</p>
                 </div>
               </div>
-              <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-blue-100 text-[#0D47A1] border border-blue-200">
+              <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-blue-100 text-[#0D47A1] border border-blue-200 shrink-0">
                 Username Auth Active
               </span>
             </div>
@@ -3088,7 +3331,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Footer Actions */}
-            <div className="pt-2 border-t border-[#0D47A1]/20 flex justify-between items-center gap-2">
+            <div className="pt-2 border-t border-[#0D47A1]/20 flex flex-wrap justify-between items-center gap-2">
               <button
                 onClick={() => {
                   setDeleteConfirmTarget({
@@ -3105,8 +3348,8 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 <span>Delete Account</span>
               </button>
 
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] text-slate-400">UID: {selectedCustomer.uid}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] text-slate-400 truncate max-w-[140px]">UID: {selectedCustomer.uid}</span>
                 {selectedCustomer.accountStatus === 'SUSPENDED' ? (
                   <button
                     onClick={() => handleUpdateCustomerStatus(selectedCustomer.uid, 'APPROVED')}
@@ -3388,7 +3631,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             </div>
 
             {/* Footer */}
-            <div className="pt-2 border-t border-[#0D47A1]/20 flex justify-between items-center gap-2">
+            <div className="pt-2 border-t border-[#0D47A1]/20 flex flex-wrap justify-between items-center gap-2">
               <button
                 onClick={() => {
                   setDeleteConfirmTarget({
@@ -3405,7 +3648,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 <span>Delete Account</span>
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => {
                     setRfidModalDriver(selectedDriverModal);
@@ -3439,22 +3682,22 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
          ========================================================================= */}
       {selectedBookingModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 max-w-md w-full shadow-2xl space-y-4 text-[#0D47A1]">
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-3">
-              <div>
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 text-[#0D47A1]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-3">
+              <div className="min-w-0">
                 <h3 className="text-sm font-black text-[#0D47A1]">Trip Route & Details</h3>
                 <p className="text-[10px] text-slate-500 font-bold">E-Shuttle Trip Record</p>
               </div>
               <button
                 onClick={() => setSelectedBookingModal(null)}
-                className="text-slate-400 hover:text-[#0D47A1] p-1 rounded-lg bg-[#E3F2FD] text-xs font-bold"
+                className="text-slate-400 hover:text-[#0D47A1] p-1 rounded-lg bg-[#E3F2FD] text-xs font-bold shrink-0"
               >
                 ✕
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="flex justify-between items-center bg-[#F8FAFC] p-2.5 rounded-xl border border-[#0D47A1]/30">
+              <div className="flex flex-wrap justify-between items-center gap-2 bg-[#F8FAFC] p-2.5 rounded-xl border border-[#0D47A1]/30">
                 <span className="text-slate-500 font-bold uppercase text-[10px]">Status</span>
                 <span className="font-black text-[#0D47A1] uppercase">{selectedBookingModal.status}</span>
               </div>
@@ -3471,13 +3714,13 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 <div className="text-slate-500 text-[11px]">{selectedBookingModal.driverVehicleInfo || 'N/A'}</div>
               </div>
 
-              <div className="bg-[#F8FAFC] p-3 rounded-2xl border border-[#0D47A1]/30 space-y-1.5">
+              <div className="bg-[#F8FAFC] p-3 rounded-2xl border border-[#0D47A1]/30 space-y-1.5 min-w-0">
                 <div className="text-[10px] text-slate-500 font-bold uppercase">Route</div>
                 <div className="text-[#0D47A1] font-bold truncate">Pickup: {selectedBookingModal.pickup?.address}</div>
                 <div className="text-[#0D47A1] font-bold truncate">Dropoff: {selectedBookingModal.destination?.address}</div>
               </div>
 
-              <div className="flex justify-between text-[11px] text-slate-500 pt-1">
+              <div className="flex flex-wrap justify-between gap-2 text-[11px] text-slate-500 pt-1">
                 <span>Requested: {formatDate(selectedBookingModal.createdAt)}</span>
                 <span>Distance: {selectedBookingModal.distanceKm} km</span>
               </div>
@@ -3499,46 +3742,46 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
          ========================================================================= */}
       {rfidModalDriver && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200 text-[#0D47A1]">
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/20 pb-3">
-              <div className="flex items-center gap-2">
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200 text-[#0D47A1]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="w-9 h-9 bg-[#0D47A1] text-white rounded-xl flex items-center justify-center shrink-0 shadow-sm">
                   <CreditCard className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-[#0D47A1]">Link RFID Card to Driver</h3>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-[#0D47A1] truncate">Link RFID Card to Driver</h3>
                   <p className="text-[10px] text-emerald-600 font-bold">✓ Account Approved & Active</p>
                 </div>
               </div>
               <button
                 onClick={() => setRfidModalDriver(null)}
-                className="text-slate-400 hover:text-[#0D47A1] text-xs font-bold p-1 rounded-lg bg-[#E3F2FD] transition-colors"
+                className="text-slate-400 hover:text-[#0D47A1] text-xs font-bold p-1 rounded-lg bg-[#E3F2FD] transition-colors shrink-0"
               >
                 ✕
               </button>
             </div>
 
-            <div className="bg-[#F8FAFC] border border-[#0D47A1]/30 rounded-2xl p-3 text-xs space-y-1">
-              <div className="font-bold text-[#0D47A1] flex items-center justify-between">
-                <span>Driver: {rfidModalDriver.fullName}</span>
-                <span className="text-[10px] text-slate-500 font-mono">{rfidModalDriver.phone}</span>
+            <div className="bg-[#F8FAFC] border border-[#0D47A1]/30 rounded-2xl p-3 text-xs space-y-1 min-w-0">
+              <div className="font-bold text-[#0D47A1] flex flex-wrap items-center justify-between gap-1.5">
+                <span className="truncate">Driver: {rfidModalDriver.fullName}</span>
+                <span className="text-[10px] text-slate-500 font-mono shrink-0">{rfidModalDriver.phone}</span>
               </div>
               <div className="text-slate-500 text-[11px] truncate">{rfidModalDriver.email}</div>
             </div>
 
             {/* Live Hardware Scan Alert Banner */}
             {latestScannedRfid && (
-              <div className="p-2.5 bg-[#E3F2FD] border border-[#0D47A1] rounded-2xl flex items-center justify-between text-xs text-[#0D47A1] shadow-sm animate-in fade-in">
-                <div className="flex items-center gap-2">
+              <div className="p-2.5 bg-[#E3F2FD] border border-[#0D47A1] rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-[#0D47A1] shadow-sm animate-in fade-in">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping shrink-0" />
-                  <span>
-                    <strong>⚡ Card Scan:</strong> ID <code className="font-mono bg-white px-1.5 py-0.5 rounded text-[#0D47A1] font-bold border border-[#0D47A1]">{latestScannedRfid.rfidUid}</code>
+                  <span className="break-all">
+                    <strong>⚡ Card Scan:</strong> ID <code className="font-mono bg-white px-1.5 py-0.5 rounded text-[#0D47A1] font-bold border border-[#0D47A1] break-all">{latestScannedRfid.rfidUid}</code>
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setModalRfidInput(latestScannedRfid.rfidUid)}
-                  className="text-[10px] bg-[#0D47A1] hover:bg-[#1565C0] text-white font-bold px-2 py-0.5 rounded-lg uppercase transition-colors shadow-sm"
+                  className="text-[10px] bg-[#0D47A1] hover:bg-[#1565C0] text-white font-bold px-2.5 py-1 rounded-lg uppercase transition-colors shadow-sm shrink-0"
                 >
                   Auto-fill
                 </button>
@@ -3655,13 +3898,13 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 t.status !== 'dismissed'
             );
             return (
-              <div className="bg-white border-2 border-rose-500 rounded-3xl p-4 shadow-md space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <div className="flex items-center gap-2">
+              <div className="bg-white border-2 border-rose-500 rounded-3xl p-4 shadow-md space-y-3 min-w-0 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-black shrink-0">
                       <ShieldAlert className="w-4.5 h-4.5 text-white" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="font-black text-sm text-[#0D47A1]">
                         Account Suspension Appeals ({activeSuspensionAppeals.length})
                       </h3>
@@ -3685,7 +3928,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     {activeSuspensionAppeals.map((ticket) => (
                       <div
                         key={ticket.id}
-                        className="p-4 bg-rose-50/50 border-2 border-rose-200 rounded-2xl space-y-2.5 shadow-sm"
+                        className="p-4 bg-rose-50/50 border-2 border-rose-200 rounded-2xl space-y-2.5 shadow-sm min-w-0 overflow-hidden"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
@@ -3843,7 +4086,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             );
 
             return (
-              <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 shadow-md space-y-3 transition-all">
+              <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 shadow-md space-y-3 transition-all min-w-0 overflow-hidden">
                 {/* Collapsible Header Row */}
                 <div
                   onClick={() => setIsHelpdeskExpanded((prev) => !prev)}
@@ -3977,7 +4220,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                               <div
                                 key={c.id}
                                 onClick={() => setSelectedTicketChannelId(c.id)}
-                                className="p-3 bg-[#F8FAFC] hover:bg-[#E3F2FD]/60 border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl cursor-pointer transition-all flex items-center justify-between gap-2 shadow-xs"
+                                className="p-3 bg-[#F8FAFC] hover:bg-[#E3F2FD]/60 border-2 border-slate-200 hover:border-[#0D47A1] rounded-2xl cursor-pointer transition-all flex items-center justify-between gap-2 shadow-xs min-w-0 overflow-hidden"
                               >
                                 <div className="min-w-0 space-y-0.5 flex-1">
                                   <div className="flex items-center gap-1.5">
@@ -4056,7 +4299,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
                         {/* Pagination Controls when more than 4 chats */}
                         {totalPages > 1 && (
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
                             <span className="text-[11px] font-bold text-slate-500 tabular-nums">
                               Showing {(safePage - 1) * HELPDESK_PAGE_SIZE + 1}–
                               {Math.min(safePage * HELPDESK_PAGE_SIZE, displayedChannels.length)} of{' '}
@@ -4096,7 +4339,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           })()}
 
           {/* Ticket Filter Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {[
               {
                 id: 'active',
@@ -4123,7 +4366,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               <button
                 key={f.id}
                 onClick={() => setTicketStatusFilter(f.id)}
-                className={`px-3 py-1.5 rounded-xl font-extrabold text-xs transition-colors shrink-0 ${
+                className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-[11px] sm:text-xs transition-colors ${
                   ticketStatusFilter === f.id
                     ? 'bg-[#0D47A1] text-white shadow-md'
                     : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -4167,10 +4410,10 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     <div
                       key={ticket.id}
                       onClick={() => setManagingTicketId(ticket.id)}
-                      className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3.5 sm:p-4 shadow-sm hover:bg-[#E3F2FD]/25 transition-colors space-y-2.5 cursor-pointer"
+                      className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3.5 sm:p-4 shadow-sm hover:bg-[#E3F2FD]/25 transition-colors space-y-2.5 cursor-pointer min-w-0 overflow-hidden"
                     >
                       {/* Compact Ticket Header Row */}
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                           <span className="text-xs font-mono font-black bg-[#0D47A1] text-white px-2 py-0.5 rounded-lg shrink-0">
                             #{ticket.ticketNumber}
@@ -4209,7 +4452,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                         >
                           {isTicketEnded ? (
                             <span
-                              className="h-9 px-2.5 bg-slate-100 text-slate-500 border border-slate-200 font-black text-[11px] rounded-xl flex items-center gap-1 whitespace-nowrap select-none"
+                              className="h-9 px-2 bg-slate-100 text-slate-500 border border-slate-200 font-black text-[10px] sm:text-[11px] rounded-xl flex items-center gap-1 select-none"
                               title="This report is resolved — chat session has ended"
                             >
                               <span>🔒 Session Ended</span>
@@ -4240,7 +4483,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => setManagingTicketId(ticket.id)}
-                            className="h-9 px-2.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 font-black text-xs rounded-xl flex items-center gap-1 active:scale-95 transition-transform whitespace-nowrap"
+                            className="h-9 px-2.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 font-black text-xs rounded-xl flex items-center gap-1 active:scale-95 transition-transform"
                             title="Manage ticket status, warning, suspension, and resolution"
                           >
                             <Settings className="w-3.5 h-3.5 text-[#0D47A1]" />
@@ -4502,14 +4745,14 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-[10px] text-slate-500 font-medium">
                 Official E-Shuttle Driver Document - Admin Validation View
               </span>
               <button
                 type="button"
                 onClick={() => setLicensePreviewUrl(null)}
-                className="px-4 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-xs rounded-xl shadow uppercase tracking-wider"
+                className="px-4 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-xs rounded-xl shadow uppercase tracking-wider shrink-0"
               >
                 Done
               </button>
@@ -4596,7 +4839,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             <form onSubmit={handleCreateAccountSubmit} className="space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1 sm:col-span-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <label className="text-[10px] font-bold text-slate-500 uppercase">
                       Full Name <span className="text-rose-500">*</span>
                     </label>
@@ -4629,7 +4872,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <label className="text-[10px] font-bold text-slate-500 uppercase">
                       Email Address <span className="text-rose-500">*</span>
                     </label>
@@ -4662,7 +4905,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <label className="text-[10px] font-bold text-slate-500 uppercase">
                       Phone Number {createPhone.trim().length > 0 && !getPhoneValidationError(createPhone.trim()) && (
                         <span className="text-emerald-600 font-bold ml-1">• Valid phone</span>
@@ -5134,13 +5377,14 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         if (managingAccount.type === 'driver') {
           const dr = drivers.find((d) => d.uid === managingAccount.id);
           if (!dr) return null;
+          const drStats = getDriverTripStats(dr.uid);
           return (
             <div
               className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
               onClick={() => setManagingAccount(null)}
             >
               <div
-                className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+                className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 shadow-2xl text-[#0D47A1]"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
@@ -5184,6 +5428,65 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   >
                     ✕
                   </button>
+                </div>
+
+                {/* Section 0: Driver Total Trips Per Day & Completed Trips Summary */}
+                <div className="bg-[#E3F2FD]/50 border-2 border-[#0D47A1]/40 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-[#0D47A1] flex items-center gap-1.5">
+                      <Route className="w-3.5 h-3.5 text-[#0D47A1] shrink-0" />
+                      <span>Total Trips Per Day &amp; Completed Trips</span>
+                    </span>
+                    <span className="text-[10px] font-bold text-[#0D47A1] bg-white px-2 py-0.5 rounded-md border border-[#0D47A1]/20 shrink-0">
+                      {formatDayLabel(todayDayKey)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="bg-white border border-blue-200 rounded-xl p-2.5 text-center">
+                      <span className="text-[10px] font-black uppercase text-slate-400 block">
+                        Trips Today (Per Day)
+                      </span>
+                      <span className="text-2xl font-black text-[#0D47A1] font-mono">
+                        {drStats.todayTripsCount}
+                      </span>
+                      <span className="text-[10px] font-bold text-blue-700 block">
+                        👥 {drStats.todayPassengersCount} Pax Today
+                      </span>
+                    </div>
+                    <div className="bg-white border border-emerald-200 rounded-xl p-2.5 text-center">
+                      <span className="text-[10px] font-black uppercase text-slate-400 block">
+                        All-Time Completed
+                      </span>
+                      <span className="text-2xl font-black text-emerald-700 font-mono">
+                        {drStats.totalCompletedCount}
+                      </span>
+                      <span className="text-[10px] font-bold text-emerald-800 block">
+                        👥 {drStats.totalPassengersCount} Total Pax
+                      </span>
+                    </div>
+                  </div>
+
+                  {drStats.dailyBreakdown.length > 0 && (
+                    <div className="bg-white/90 rounded-xl p-2.5 border border-slate-200 space-y-1.5">
+                      <span className="text-[9px] font-black uppercase text-slate-400 block">
+                        Daily Trip Log (Per Day):
+                      </span>
+                      <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                        {drStats.dailyBreakdown.slice(0, 5).map((day) => (
+                          <div
+                            key={day.dayKey}
+                            className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold"
+                          >
+                            <span className="text-slate-700">{day.label}</span>
+                            <span className="text-[#0D47A1] font-mono">
+                              {day.tripsCount} trip{day.tripsCount === 1 ? '' : 's'} ({day.passengersCount} Pax)
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Section 1: Operational Zone Assignment */}
@@ -5381,7 +5684,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               onClick={() => setManagingAccount(null)}
             >
               <div
-                className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+                className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 shadow-2xl text-[#0D47A1]"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
@@ -5392,7 +5695,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                       {cust.fullName?.charAt(0) || 'U'}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-[#E3F2FD] text-[#0D47A1]">
                           PASSENGER USER
                         </span>
@@ -5441,8 +5744,8 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     }}
                     className="h-11 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform shadow-sm"
                   >
-                    <MessageSquare className="w-4 h-4" />
-                    <span>Support Chat</span>
+                    <MessageSquare className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Support Chat</span>
                   </button>
 
                   <button
@@ -5453,12 +5756,12 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     }}
                     className="h-11 px-3 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD] text-[#0D47A1] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
                   >
-                    <Eye className="w-4 h-4" />
-                    <span>Ride History</span>
+                    <Eye className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Ride History</span>
                   </button>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
+                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
                   {cust.accountStatus === 'SUSPENDED' ? (
                     <button
                       type="button"
@@ -5519,7 +5822,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             onClick={() => setManagingAccount(null)}
           >
             <div
-              className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+              className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[88vh] overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 shadow-2xl text-[#0D47A1]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
@@ -5548,16 +5851,16 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     setManagingAccount(null);
                     setActiveTab('settings');
                   }}
-                  className="flex-1 h-11 px-4 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                  className="flex-1 min-w-[160px] h-11 px-4 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
                 >
-                  <UserCog className="w-4 h-4" />
+                  <UserCog className="w-4 h-4 shrink-0" />
                   <span>Open Admin Settings</span>
                 </button>
 
@@ -5597,7 +5900,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             onClick={() => setManagingTicketId(null)}
           >
             <div
-              className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-2xl text-[#0D47A1]"
+              className="bg-white border-t-2 sm:border-2 border-[#0D47A1] rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 shadow-2xl text-[#0D47A1]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto sm:hidden" />
@@ -5670,9 +5973,9 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               {/* Tagged Trip Audit Record */}
               {ticket.tripSnapshot && (
                 <div className="bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-2xl p-3.5 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-[10px] font-black uppercase tracking-wider bg-[#0D47A1] text-white px-2 py-0.5 rounded-md flex items-center gap-1">
-                      <Bike className="w-3 h-3" />
+                      <Bike className="w-3 h-3 shrink-0" />
                       <span>Tagged Trip Audit Record</span>
                     </span>
                     <span className="text-[10px] font-black px-2 py-0.5 rounded-md uppercase bg-white text-[#0D47A1]">

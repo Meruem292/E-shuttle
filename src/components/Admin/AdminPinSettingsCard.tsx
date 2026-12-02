@@ -125,10 +125,10 @@ export const AdminPinSettingsCard: React.FC = () => {
   };
 
   return (
-    <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl">
+    <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-4 shadow-xl min-w-0 overflow-hidden">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#0D47A1]/20 pb-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[#0D47A1] text-white flex items-center justify-center shadow-sm">
             <KeyRound className="w-5 h-5 text-[#90CAF9]" />
           </div>
@@ -211,7 +211,7 @@ export const AdminPinSettingsCard: React.FC = () => {
         </div>
       ) : (
         <form onSubmit={handleUpdatePin} className="space-y-3 pt-2 bg-slate-50 border border-slate-200 rounded-2xl p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-black text-[#0D47A1]">
               {config.isCustomPinSet ? 'Update Secret Action PIN' : 'Configure Custom Secret PIN'}
             </h4>

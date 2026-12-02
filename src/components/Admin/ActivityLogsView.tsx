@@ -232,49 +232,49 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* Top Banner & KPI Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-white border-2 border-[#0D47A1] rounded-2xl p-4 space-y-1 shadow-md">
-          <div className="flex items-center justify-between text-[#0D47A1]">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Total Audit Logs</span>
-            <Database className="w-4 h-4 text-[#0D47A1]" />
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+        <div className="bg-white border-2 border-[#0D47A1] rounded-2xl p-3 sm:p-4 space-y-1 shadow-md min-w-0">
+          <div className="flex items-center justify-between gap-1 text-[#0D47A1]">
+            <span className="text-[10px] uppercase font-bold tracking-wider truncate">Total Audit Logs</span>
+            <Database className="w-4 h-4 text-[#0D47A1] shrink-0" />
           </div>
-          <div className="text-2xl font-black text-[#0D47A1]">{stats.total}</div>
+          <div className="text-xl sm:text-2xl font-black text-[#0D47A1]">{stats.total}</div>
           <p className="text-[10px] text-slate-500 font-medium">Real-time system events</p>
         </div>
 
-        <div className="bg-white border-2 border-emerald-500 rounded-2xl p-4 space-y-1 shadow-md">
-          <div className="flex items-center justify-between text-emerald-700">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Created Records</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+        <div className="bg-white border-2 border-emerald-500 rounded-2xl p-3 sm:p-4 space-y-1 shadow-md min-w-0">
+          <div className="flex items-center justify-between gap-1 text-emerald-700">
+            <span className="text-[10px] uppercase font-bold tracking-wider truncate">Created Records</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-emerald-700">{stats.creates}</div>
+          <div className="text-xl sm:text-2xl font-black text-emerald-700">{stats.creates}</div>
           <p className="text-[10px] text-emerald-600 font-medium">Additions & registrations</p>
         </div>
 
-        <div className="bg-white border-2 border-blue-500 rounded-2xl p-4 space-y-1 shadow-md">
-          <div className="flex items-center justify-between text-blue-700">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Updates & Changes</span>
-            <Activity className="w-4 h-4 text-blue-600" />
+        <div className="bg-white border-2 border-blue-500 rounded-2xl p-3 sm:p-4 space-y-1 shadow-md min-w-0">
+          <div className="flex items-center justify-between gap-1 text-blue-700">
+            <span className="text-[10px] uppercase font-bold tracking-wider truncate">Updates & Changes</span>
+            <Activity className="w-4 h-4 text-blue-600 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-blue-700">{stats.updates}</div>
+          <div className="text-xl sm:text-2xl font-black text-blue-700">{stats.updates}</div>
           <p className="text-[10px] text-blue-600 font-medium">Edits, status, settings</p>
         </div>
 
-        <div className="bg-white border-2 border-rose-500 rounded-2xl p-4 space-y-1 shadow-md">
-          <div className="flex items-center justify-between text-rose-700">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Deletions</span>
-            <Trash2 className="w-4 h-4 text-rose-600" />
+        <div className="bg-white border-2 border-rose-500 rounded-2xl p-3 sm:p-4 space-y-1 shadow-md min-w-0">
+          <div className="flex items-center justify-between gap-1 text-rose-700">
+            <span className="text-[10px] uppercase font-bold tracking-wider truncate">Deletions</span>
+            <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-rose-700">{stats.deletes}</div>
+          <div className="text-xl sm:text-2xl font-black text-rose-700">{stats.deletes}</div>
           <p className="text-[10px] text-rose-600 font-medium">Purges & removals</p>
         </div>
 
-        <div className="bg-white border-2 border-violet-500 rounded-2xl p-4 space-y-1 shadow-md">
-          <div className="flex items-center justify-between text-violet-700">
-            <span className="text-[10px] uppercase font-bold tracking-wider">Auth & Security</span>
-            <Shield className="w-4 h-4 text-violet-600" />
+        <div className="bg-white border-2 border-violet-500 rounded-2xl p-3 sm:p-4 space-y-1 shadow-md min-w-0 col-span-2 sm:col-span-1">
+          <div className="flex items-center justify-between gap-1 text-violet-700">
+            <span className="text-[10px] uppercase font-bold tracking-wider truncate">Auth & Security</span>
+            <Shield className="w-4 h-4 text-violet-600 shrink-0" />
           </div>
-          <div className="text-2xl font-black text-violet-700">{stats.auths}</div>
+          <div className="text-xl sm:text-2xl font-black text-violet-700">{stats.auths}</div>
           <p className="text-[10px] text-violet-600 font-medium">Logins, signouts, signups</p>
         </div>
       </div>
@@ -352,8 +352,8 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
         </div>
 
         {/* Filter Badges Row */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-          <span className="font-bold text-slate-600 flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs min-w-0">
+          <span className="font-bold text-slate-600 flex items-center gap-1 shrink-0">
             <Filter className="w-3 h-3 text-slate-500" /> Filters:
           </span>
 
@@ -361,7 +361,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
           <select
             value={selectedEntity}
             onChange={(e) => setSelectedEntity(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded-lg font-bold text-[#0D47A1] outline-none focus:border-[#0D47A1]"
+            className="w-full sm:w-auto max-w-full min-w-0 px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded-lg font-bold text-[#0D47A1] outline-none focus:border-[#0D47A1]"
           >
             <option value="ALL">All Entities</option>
             <option value="STATION">📍 Shuttle Stations</option>
@@ -380,7 +380,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
           <select
             value={selectedAction}
             onChange={(e) => setSelectedAction(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded-lg font-bold text-[#0D47A1] outline-none focus:border-[#0D47A1]"
+            className="w-full sm:w-auto max-w-full min-w-0 px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded-lg font-bold text-[#0D47A1] outline-none focus:border-[#0D47A1]"
           >
             <option value="ALL">All Actions</option>
             <option value="CREATE">➕ Create / Register</option>
@@ -395,7 +395,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
           <select
             value={selectedSeverity}
             onChange={(e) => setSelectedSeverity(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded-lg font-bold text-[#0D47A1] outline-none focus:border-[#0D47A1]"
+            className="w-full sm:w-auto max-w-full min-w-0 px-2.5 py-1.5 bg-slate-100 border border-slate-300 rounded-lg font-bold text-[#0D47A1] outline-none focus:border-[#0D47A1]"
           >
             <option value="ALL">All Severities</option>
             <option value="info">ℹ️ Info</option>
@@ -405,7 +405,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
           </select>
 
           {/* Timeframe Chips */}
-          <div className="flex items-center gap-1 ml-auto">
+          <div className="flex flex-wrap items-center gap-1 sm:ml-auto w-full sm:w-auto">
             {(['ALL', 'TODAY', '24H', '7D'] as const).map((t) => (
               <button
                 key={t}
@@ -423,7 +423,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
         </div>
 
         {/* Results Count & Backtracking indicator */}
-        <div className="flex items-center justify-between text-xs text-slate-500 font-medium px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium px-1">
           <span>
             Showing <strong className="text-[#0D47A1]">{filteredLogs.length}</strong> of{' '}
             <strong>{logs.length}</strong> total records

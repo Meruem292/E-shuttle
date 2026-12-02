@@ -146,9 +146,14 @@ export const AuthModal: React.FC = () => {
   useEffect(() => {
     try {
       const expiredReason = sessionStorage.getItem('eshuttle_session_expired_reason');
+      const expiredRole = sessionStorage.getItem('eshuttle_session_expired_role');
       if (expiredReason === 'inactivity_5min') {
         setSessionExpiredNotice(true);
+        if (expiredRole === 'admin') {
+          setMode('admin_login');
+        }
         sessionStorage.removeItem('eshuttle_session_expired_reason');
+        sessionStorage.removeItem('eshuttle_session_expired_role');
       }
     } catch {}
   }, []);
@@ -508,8 +513,8 @@ export const AuthModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0D47A1]/25 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl my-auto text-[#0D47A1]">
+    <div className="fixed inset-0 z-50 bg-[#0D47A1]/25 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-white border-2 border-[#0D47A1] rounded-3xl w-full max-w-md p-4 sm:p-6 space-y-5 shadow-2xl my-auto text-[#0D47A1] min-w-0 overflow-hidden">
         {/* Header Branding */}
         {mode === 'admin_login' ? (
           <div className="text-center space-y-2">
@@ -550,7 +555,7 @@ export const AuthModal: React.FC = () => {
 
         {/* Toggle Login vs Register (Hidden when in Forgot or Admin mode) */}
         {mode !== 'forgot' && mode !== 'admin_login' && (
-          <div className="flex bg-[#E3F2FD] p-1 rounded-2xl border border-[#0D47A1]/40">
+          <div className="flex bg-[#E3F2FD] p-1 rounded-2xl border border-[#0D47A1]/40 gap-1">
             <button
               type="button"
               onClick={() => {
@@ -558,7 +563,7 @@ export const AuthModal: React.FC = () => {
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+              className={`flex-1 min-w-0 py-2 px-2 text-xs font-bold rounded-xl transition-all truncate ${
                 mode === 'login'
                   ? 'bg-[#0D47A1] text-white shadow-md'
                   : 'text-[#0D47A1]/80 hover:text-[#0D47A1]'
@@ -573,7 +578,7 @@ export const AuthModal: React.FC = () => {
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+              className={`flex-1 min-w-0 py-2 px-2 text-xs font-bold rounded-xl transition-all truncate ${
                 mode === 'register'
                   ? 'bg-[#0D47A1] text-white shadow-md'
                   : 'text-[#0D47A1]/80 hover:text-[#0D47A1]'
@@ -636,7 +641,7 @@ export const AuthModal: React.FC = () => {
             {forgotStep === 'email' && (
               <form onSubmit={handleForgotLookup} className="space-y-4">
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     <label className="text-[11px] font-bold text-[#0D47A1]">Registered Email Address</label>
                     {isEmailFormatValid && (
                       <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
@@ -702,8 +707,8 @@ export const AuthModal: React.FC = () => {
             {/* STEP 2: Answer Security Question */}
             {forgotStep === 'question' && (
               <form onSubmit={handleVerifyAnswerAndReset} className="space-y-4">
-                <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                  <div className="truncate">
+                <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div className="min-w-0 flex-1 truncate">
                     <span className="text-[9px] text-slate-400 uppercase font-bold block">Account</span>
                     <span className="text-xs font-bold text-[#0D47A1] truncate block">{verifiedEmail}</span>
                   </div>
@@ -786,8 +791,8 @@ export const AuthModal: React.FC = () => {
             {/* STEP 2 (LEGACY): Fallback Phone Number Confirmation */}
             {forgotStep === 'legacy_phone' && (
               <form onSubmit={handleVerifyPhoneAndReset} className="space-y-4">
-                <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-                  <div className="truncate">
+                <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div className="min-w-0 flex-1 truncate">
                     <span className="text-[9px] text-slate-400 uppercase font-bold block">Account</span>
                     <span className="text-xs font-bold text-[#0D47A1] truncate block">{verifiedEmail}</span>
                   </div>
@@ -893,7 +898,7 @@ export const AuthModal: React.FC = () => {
         ) : (
           <>
             {/* Session Inactivity Timeout Alert Banner */}
-            {sessionExpiredNotice && mode === 'login' && (
+            {sessionExpiredNotice && (mode === 'login' || mode === 'admin_login') && (
               <div className="p-3.5 bg-amber-50 border-2 border-amber-400 rounded-2xl text-amber-900 text-xs flex items-start gap-2.5 shadow-sm animate-in fade-in duration-200 mb-1">
                 <Clock className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
                 <div className="space-y-0.5 flex-1 min-w-0">
@@ -976,7 +981,7 @@ export const AuthModal: React.FC = () => {
               </div>
 
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <label className="text-[11px] font-bold text-[#0D47A1]">Full Name</label>
                   {isFullNameValid && (
                     <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
@@ -1012,7 +1017,7 @@ export const AuthModal: React.FC = () => {
               </div>
 
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-1">
                   <label className="text-[11px] font-bold text-[#0D47A1]">Mobile Phone Number</label>
                   {isPhoneValid && (
                     <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
@@ -1050,8 +1055,8 @@ export const AuthModal: React.FC = () => {
               {roleSelection === 'driver' && (
                 <div className="space-y-3 pt-1 border-t border-[#0D47A1]/20">
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-extrabold text-[#0D47A1] flex items-center gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                      <label className="text-[11px] font-extrabold text-[#0D47A1] flex items-center gap-1 flex-wrap">
                         <span>Official LTO License Number</span>
                         <span className="text-rose-600 font-bold text-xs">*Required</span>
                       </label>
@@ -1090,19 +1095,19 @@ export const AuthModal: React.FC = () => {
                   </div>
 
                   <div className="pt-2 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-extrabold text-[#0D47A1] flex items-center gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <label className="text-[11px] font-extrabold text-[#0D47A1] flex items-center gap-1 flex-wrap">
                         <span>Driver's License Card Picture</span>
                         <span className="text-rose-600 font-bold text-xs">*Required</span>
                       </label>
-                      <span className="text-[9px] text-[#0D47A1]/80 bg-[#E3F2FD] px-2 py-0.5 rounded-full font-bold">
+                      <span className="text-[9px] text-[#0D47A1]/80 bg-[#E3F2FD] px-2 py-0.5 rounded-full font-bold shrink-0">
                         Admin Validation
                       </span>
                     </div>
 
                     {driverLicenseCardUrl ? (
                       <div className="relative bg-[#F8FAFC] border-2 border-emerald-500 rounded-2xl p-2.5 shadow-sm space-y-2">
-                        <div className="flex items-center justify-between text-xs text-emerald-800 font-bold">
+                        <div className="flex items-center justify-between gap-2 text-xs text-emerald-800 font-bold">
                           <span className="flex items-center gap-1.5">
                             <FileCheck className="w-4 h-4 text-emerald-600" />
                             <span>Driver's License Card Uploaded</span>
@@ -1135,16 +1140,16 @@ export const AuthModal: React.FC = () => {
                         {licenseVerification && (
                           licenseVerification.isOfficialLTO ? (
                             <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl space-y-1.5 text-emerald-900 text-xs">
-                              <div className="flex items-center gap-1.5 font-extrabold text-emerald-700">
+                              <div className="flex flex-wrap items-center gap-1.5 font-extrabold text-emerald-700">
                                 <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                                <span>Official Philippine LTO License Verified</span>
-                                <span className="ml-auto text-[10px] bg-emerald-200/70 text-emerald-900 px-2 py-0.5 rounded-full font-bold">
+                                <span className="min-w-0">Official Philippine LTO License Verified</span>
+                                <span className="ml-auto text-[10px] bg-emerald-200/70 text-emerald-900 px-2 py-0.5 rounded-full font-bold shrink-0">
                                   {licenseVerification.confidence}% Confidence
                                 </span>
                               </div>
 
                               {licenseVerification.detectedLicenseNumber && (
-                                <div className="flex items-center justify-between text-[11px] bg-white/90 p-1.5 rounded-lg border border-emerald-200 font-mono">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] bg-white/90 p-1.5 rounded-lg border border-emerald-200 font-mono">
                                   <span className="text-emerald-800">Detected on Card:</span>
                                   <span className="font-extrabold text-emerald-950">{licenseVerification.detectedLicenseNumber}</span>
                                   {driverLicenseNumber !== licenseVerification.detectedLicenseNumber && (
@@ -1235,7 +1240,7 @@ export const AuthModal: React.FC = () => {
           )}
 
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-1">
               <label className="text-[11px] font-bold text-[#0D47A1]">
                 {mode === 'admin_login'
                   ? 'Admin Username or Email'
@@ -1283,7 +1288,7 @@ export const AuthModal: React.FC = () => {
           </div>
 
           <div>
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-1">
               <label className="text-[11px] font-bold text-[#0D47A1]">Password</label>
               {mode === 'register' && isPasswordValid && (
                 <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">
@@ -1348,9 +1353,9 @@ export const AuthModal: React.FC = () => {
           {/* Approach A: Curated Security Question dropdown + answer setup on registration */}
           {mode === 'register' && (
             <div className="pt-2 border-t border-[#0D47A1]/20 space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-extrabold text-[#0D47A1] flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#0D47A1]" />
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <label className="text-[11px] font-extrabold text-[#0D47A1] flex items-center gap-1.5 flex-wrap">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#0D47A1] shrink-0" />
                   <span>Security Question (Password Recovery)</span>
                   <span className="text-rose-600 font-bold text-xs">*Required</span>
                 </label>
@@ -1451,11 +1456,11 @@ export const AuthModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsFaqOpen(true)}
-            className="w-full py-2 px-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/50 text-[#0D47A1] border border-[#0D47A1] rounded-2xl text-xs font-black flex items-center justify-center gap-2 transition-all shadow-sm"
+            className="w-full py-2 px-3 bg-[#E3F2FD] hover:bg-[#90CAF9]/50 text-[#0D47A1] border border-[#0D47A1] rounded-2xl text-xs font-black flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 transition-all shadow-sm"
           >
-            <HelpCircle className="w-4 h-4 text-[#0D47A1]" />
+            <HelpCircle className="w-4 h-4 text-[#0D47A1] shrink-0" />
             <span>FAQs, Routes & About Developers</span>
-            <span className="bg-amber-400 text-[#0D47A1] text-[9px] px-1.5 py-0.5 rounded-full font-black">
+            <span className="bg-amber-400 text-[#0D47A1] text-[9px] px-1.5 py-0.5 rounded-full font-black shrink-0">
               100% FREE
             </span>
           </button>

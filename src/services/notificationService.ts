@@ -310,26 +310,36 @@ export async function registerDriverFcmPushSubscription(
     token = `fcm_sw_${driverId}_${deviceId}`;
   }
 
+  const prevInfo = getSubscribedDriverPushInfo();
+  const isSameSubscription =
+    prevInfo &&
+    prevInfo.driverId === driverId &&
+    prevInfo.fcmToken === token &&
+    (prevInfo.zoneId || null) === (zoneId || null) &&
+    Date.now() - (prevInfo.registeredAt || 0) < 10 * 60 * 1000;
+
   const info: SubscribedDriverPushInfo = {
     driverId,
     zoneId: zoneId || null,
     zoneName: zoneName || null,
     fcmToken: token,
-    registeredAt: Date.now(),
+    registeredAt: isSameSubscription ? prevInfo.registeredAt : Date.now(),
   };
 
   try {
     localStorage.setItem(SUBSCRIBED_DRIVER_PUSH_KEY, JSON.stringify(info));
   } catch {}
 
-  try {
-    await updateDoc(doc(db, 'drivers', driverId), {
-      fcmToken: token,
-      pushEnabled: true,
-      lastPushRegisteredAt: Date.now(),
-    });
-  } catch (e) {
-    console.warn('Failed to persist driver FCM token to Firestore:', e);
+  if (!isSameSubscription) {
+    try {
+      await updateDoc(doc(db, 'drivers', driverId), {
+        fcmToken: token,
+        pushEnabled: true,
+        lastPushRegisteredAt: Date.now(),
+      });
+    } catch (e) {
+      console.warn('Failed to persist driver FCM token to Firestore:', e);
+    }
   }
 
   return { granted: true, fcmToken: token };

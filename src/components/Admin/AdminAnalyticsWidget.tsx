@@ -349,14 +349,14 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
     <div className={`bg-white border-2 border-[#0D47A1] rounded-3xl p-4 sm:p-5 space-y-5 shadow-md ${className}`}>
       {/* Top Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
             <h2 className="text-sm sm:text-base font-black text-[#0D47A1] flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[#0D47A1]" />
+              <BarChart3 className="w-4 h-4 text-[#0D47A1] shrink-0" />
               <span>Service Analytics</span>
             </h2>
-            <div className="flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider">
+            <div className="flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0">
               <Database className="w-3 h-3 text-emerald-600" />
               <span>Live Firestore</span>
             </div>
@@ -374,7 +374,7 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
         {/* View Switches & Timeframe Selector */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Sub-view switcher */}
-          <div className="bg-[#F1F5F9] p-1 rounded-2xl flex items-center gap-1 border border-slate-200">
+          <div className="bg-[#F1F5F9] p-1 rounded-2xl flex flex-wrap items-center gap-1 border border-slate-200">
             <button
               onClick={() => setViewMode('all')}
               className={`px-2.5 py-1 rounded-xl text-xs font-black transition-all ${
@@ -418,7 +418,7 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
           </div>
 
           {/* Timeframe selector */}
-          <div className="bg-[#F8FAFC] border-2 border-[#0D47A1]/30 rounded-2xl p-0.5 flex items-center">
+          <div className="bg-[#F8FAFC] border-2 border-[#0D47A1]/30 rounded-2xl p-0.5 flex flex-wrap items-center">
             {(['7d', '14d', '30d'] as Timeframe[]).map((tf) => (
               <button
                 key={tf}
@@ -495,9 +495,9 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
         {/* CHART 1: Real Daily Ride Volume */}
         {(viewMode === 'all' || viewMode === 'volume') && (
           <div className={`space-y-3 ${viewMode === 'volume' ? 'lg:col-span-2' : ''}`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Route className="w-4 h-4 text-[#0D47A1]" />
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Route className="w-4 h-4 text-[#0D47A1] shrink-0" />
                 <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1]">
                   Daily Ride Volume ({timeframe.toUpperCase()})
                 </h3>
@@ -568,9 +568,9 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
         {/* CHART 2: Real Peak Booking Hours */}
         {(viewMode === 'all' || viewMode === 'peak') && (
           <div className={`space-y-3 ${viewMode === 'peak' ? 'lg:col-span-2' : ''}`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-[#0D47A1]" />
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Clock className="w-4 h-4 text-[#0D47A1] shrink-0" />
                 <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1]">
                   Peak Booking Hours (Hourly Demand)
                 </h3>
@@ -641,9 +641,9 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
         {/* CHART 3: Real Service Utilization & Location Distribution */}
         {(viewMode === 'all' || viewMode === 'utilization') && (
           <div className="lg:col-span-2 space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Activity className="w-4 h-4 text-[#0D47A1]" />
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Activity className="w-4 h-4 text-[#0D47A1] shrink-0" />
                 <h3 className="text-xs font-black uppercase tracking-wider text-[#0D47A1]">
                   Service Utilization & Route Distribution
                 </h3>
@@ -728,7 +728,7 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
                       style={{ width: `${utilizationMetrics.fleetUtilizationRate}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold text-slate-600">
                     <span>In-Trip: {utilizationMetrics.busyDrivers}</span>
                     <span>Available: {Math.max(0, utilizationMetrics.onlineDrivers - utilizationMetrics.busyDrivers)}</span>
                     <span>Online: {utilizationMetrics.onlineDrivers}</span>
@@ -766,7 +766,7 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
                       style={{ width: `${utilizationMetrics.completionRate}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px] font-bold text-slate-600">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold text-slate-600">
                     <span>Completed: {utilizationMetrics.completedCount}</span>
                     <span>Cancelled: {utilizationMetrics.cancelledCount}</span>
                     <span>Total: {utilizationMetrics.totalBookings}</span>

@@ -182,10 +182,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const showProfileDot = actionDots.profile && !seenTabs.profile && activeTab !== 'profile';
 
     return (
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-2 py-2 flex items-center justify-around max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
+      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-3 py-2 grid grid-cols-4 gap-1 items-center max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
         <button
           onClick={() => handleTabClick('home')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'home'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -195,12 +195,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <MapPin className={`w-5 h-5 ${activeTab === 'home' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showHomeDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Home</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Home</span>
         </button>
 
         <button
           onClick={() => handleTabClick('history')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'history'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -210,12 +210,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <Clock className={`w-5 h-5 ${activeTab === 'history' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showHistoryDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Activity</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Activity</span>
         </button>
 
         <button
           onClick={handleChatClick}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'support'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -225,12 +225,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <MessageSquare className="w-5 h-5" />
             {showSupportDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Help</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Help</span>
         </button>
 
         <button
           onClick={() => handleTabClick('profile')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'profile'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -240,7 +240,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <User className={`w-5 h-5 ${activeTab === 'profile' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showProfileDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Profile</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Profile</span>
         </button>
       </div>
     );
@@ -253,10 +253,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const showProfileDot = actionDots.profile && !seenTabs.profile && activeTab !== 'profile';
 
     return (
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-2 py-2 flex items-center justify-around max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
+      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-3 py-2 grid grid-cols-4 gap-1 items-center max-w-md mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
         <button
           onClick={() => handleTabClick('home')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'home'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -266,12 +266,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <Navigation className={`w-5 h-5 ${activeTab === 'home' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showDriveDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Drive</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Drive</span>
         </button>
 
         <button
           onClick={() => handleTabClick('history')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'history'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -281,12 +281,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <History className={`w-5 h-5 ${activeTab === 'history' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showHistoryDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">History</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">History</span>
         </button>
 
         <button
           onClick={handleChatClick}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'support'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -296,12 +296,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <MessageSquare className="w-5 h-5" />
             {showSupportDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Chat</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Chat</span>
         </button>
 
         <button
           onClick={() => handleTabClick('profile')}
-          className={`flex flex-col items-center gap-1 py-1.5 px-2.5 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'profile'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -311,7 +311,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <CreditCard className={`w-5 h-5 ${activeTab === 'profile' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showProfileDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Profile</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Profile</span>
         </button>
       </div>
     );
@@ -337,11 +337,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const isSettingsLogsActive = ['settings', 'logs', 'audit'].includes(activeTab);
 
     return (
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-2 sm:px-6 py-2 flex items-center justify-around max-w-2xl mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
+      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t-2 border-[#0D47A1] px-1.5 sm:px-5 py-2 grid grid-cols-4 gap-1 sm:gap-2 items-center max-w-2xl mx-auto shadow-[0_-4px_20px_rgba(13,71,161,0.18)]">
         <button
           onClick={() => handleTabClick('dashboard')}
           title="Overview & Live Monitoring"
-          className={`flex flex-col items-center gap-1 text-xs py-1.5 px-3 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             activeTab === 'dashboard' || activeTab === 'map'
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -351,13 +351,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <LayoutDashboard className={`w-5 h-5 ${activeTab === 'dashboard' || activeTab === 'map' ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showDashboardDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Overview</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Overview</span>
         </button>
 
         <button
           onClick={() => handleTabClick(isOperationsActive ? activeTab : 'ebikes')}
           title="Fleet, Stations, Zones & Trips"
-          className={`flex flex-col items-center gap-1 text-xs py-1.5 px-3 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             isOperationsActive
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -367,13 +367,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <Route className={`w-5 h-5 ${isOperationsActive ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showOperationsDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Operations</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Operations</span>
         </button>
 
         <button
           onClick={() => handleTabClick(isAccountsSafetyActive ? activeTab : 'users')}
           title="Accounts, Driver Approvals, RFID & Incident Reports"
-          className={`flex flex-col items-center gap-1 text-xs py-1.5 px-3 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             isAccountsSafetyActive
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -383,13 +383,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <Users className={`w-5 h-5 ${isAccountsSafetyActive ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showAccountsSafetyDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Accounts</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">Accounts</span>
         </button>
 
         <button
           onClick={() => handleTabClick(isSettingsLogsActive ? activeTab : 'settings')}
           title="Dispatch Settings & System Audit Logs"
-          className={`flex flex-col items-center gap-1 text-xs py-1.5 px-3 rounded-2xl transition-all ${
+          className={`flex flex-col items-center justify-center gap-1 text-xs py-1.5 px-1 sm:px-2 w-full min-w-0 rounded-2xl transition-all ${
             isSettingsLogsActive
               ? 'text-white bg-[#0D47A1] font-extrabold shadow-md border border-[#0D47A1]'
               : 'text-[#0D47A1]/70 hover:text-[#0D47A1] font-bold'
@@ -399,7 +399,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <Settings className={`w-5 h-5 ${isSettingsLogsActive ? 'text-white' : 'text-[#0D47A1]/70'}`} />
             {showSettingsLogsDot && <RedDot />}
           </div>
-          <span className="text-[10px] sm:text-xs tracking-tight">Settings & Logs</span>
+          <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">
+            <span className="sm:hidden">Settings</span>
+            <span className="hidden sm:inline">Settings & Logs</span>
+          </span>
         </button>
       </div>
     );

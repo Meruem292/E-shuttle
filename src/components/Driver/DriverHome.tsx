@@ -89,11 +89,36 @@ export const DriverHome: React.FC = () => {
   const [chatTargetUser, setChatTargetUser] = useState<{ id: string; name: string; role: 'customer' | 'driver' | 'admin' } | null>(null);
   const [chatBookingId, setChatBookingId] = useState<string | undefined>(undefined);
 
-  // Sync driver profile state & register FCM / Service Worker Web Push for eligible operating zone alerts
+  // Stable refs for live values inside callbacks without tearing down Firestore/GPS listeners
+  const driverProfileRef = React.useRef(driverProfile);
+  const activeRidesRef = React.useRef(activeRides);
+  const activeRideRef = React.useRef(activeRide);
+  const remainingSeatsRef = React.useRef(remainingSeats);
+  const lastGpsWriteRef = React.useRef<{ time: number; lat: number; lng: number }>({
+    time: 0,
+    lat: 0,
+    lng: 0,
+  });
+
   useEffect(() => {
-    if (driverProfile) {
+    driverProfileRef.current = driverProfile;
+  }, [driverProfile]);
+
+  useEffect(() => {
+    activeRidesRef.current = activeRides;
+    activeRideRef.current = activeRide;
+    remainingSeatsRef.current = remainingSeats;
+  }, [activeRides, activeRide, remainingSeats]);
+
+  // Sync driver availability state only when primitive availability changes
+  useEffect(() => {
+    if (driverProfile?.availability) {
       setAvailability(driverProfile.availability);
     }
+  }, [driverProfile?.availability]);
+
+  // Register FCM / Service Worker Web Push only when driver ID, approval status, or zone changes
+  useEffect(() => {
     if (currentUser?.uid && driverProfile?.accountStatus === 'APPROVED') {
       registerDriverFcmPushSubscription(
         currentUser.uid,
@@ -107,7 +132,12 @@ export const DriverHome: React.FC = () => {
         })
         .catch(() => {});
     }
-  }, [driverProfile, currentUser?.uid]);
+  }, [
+    currentUser?.uid,
+    driverProfile?.accountStatus,
+    driverProfile?.zoneId,
+    driverProfile?.zoneName,
+  ]);
 
   // 0. Auto-reconcile & disconnect if active E-Shuttle was taken over by another driver
   useEffect(() => {
@@ -146,11 +176,11 @@ export const DriverHome: React.FC = () => {
     );
 
     return () => unsub();
-  }, [currentUser, driverProfile?.activeEbikeId]);
+  }, [currentUser?.uid, driverProfile?.activeEbikeId]);
 
   // 1. Subscribe to all active pooled rides assigned to this driver
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser?.uid) return;
     const unsub = listenToDriverActiveBookings(currentUser.uid, (bookings) => {
       setActiveRides(bookings);
       const totalPax = bookings.reduce((sum, b) => sum + Math.max(1, Number(b.passengerCount || 1)), 0);
@@ -163,12 +193,13 @@ export const DriverHome: React.FC = () => {
       }
     });
     return () => unsub();
-  }, [currentUser]);
+  }, [currentUser?.uid]);
 
   // 2. Subscribe to nearby searching requests when driver is on duty, approved, paired, and has remaining shuttle seat capacity
+  // IMPORTANT: Depends only on primitive status/zone/capacity flags so GPS updates never reset this listener!
   useEffect(() => {
     if (
-      !driverProfile ||
+      !driverProfile?.uid ||
       driverProfile.accountStatus !== 'APPROVED' ||
       availability === 'OFFLINE' ||
       !driverProfile.activeEbikeId ||
@@ -180,9 +211,12 @@ export const DriverHome: React.FC = () => {
     }
 
     const unsub = listenToNearbySearchingBookings(
-      driverProfile.currentLocation,
-      5, // 5 km search radius
+      driverProfileRef.current?.currentLocation,
+      5, // 5 km search radius fallback
       (bookings) => {
+        const curRemainingSeats = remainingSeatsRef.current;
+        const curActiveCount = activeRidesRef.current.length;
+
         // Multi-user pickup detection & alert
         if (bookings.length > prevRequestCountRef.current && bookings.length > 0) {
           const isMulti = bookings.length > 1;
@@ -208,7 +242,7 @@ export const DriverHome: React.FC = () => {
 
           const requestItems = bookings.map((b) => {
             const reqPax = Math.max(1, Number(b.passengerCount || 1));
-            const fitsCapacity = reqPax <= remainingSeats && activeRides.length < MAX_POOLED_BOOKINGS;
+            const fitsCapacity = reqPax <= curRemainingSeats && curActiveCount < MAX_POOLED_BOOKINGS;
             return {
               id: b.id,
               customerName: b.customerName,
@@ -223,9 +257,9 @@ export const DriverHome: React.FC = () => {
             };
           });
 
-          const firstAcceptableBooking = bookings.find(
-            (b) => Math.max(1, Number(b.passengerCount || 1)) <= remainingSeats
-          ) || bookings[0];
+          const firstAcceptableBooking =
+            bookings.find((b) => Math.max(1, Number(b.passengerCount || 1)) <= curRemainingSeats) ||
+            bookings[0];
           const firstPax = Math.max(1, Number(firstAcceptableBooking.passengerCount || 1));
 
           playPickupChime('new_request');
@@ -305,87 +339,117 @@ export const DriverHome: React.FC = () => {
     );
 
     return () => unsub();
-  }, [driverProfile, availability, canPoolMore, remainingSeats, activeRides.length]);
+  }, [
+    driverProfile?.uid,
+    driverProfile?.accountStatus,
+    driverProfile?.activeEbikeId,
+    driverProfile?.zoneId,
+    availability,
+    canPoolMore,
+  ]);
 
-  // 3. Periodic driver / e-shuttle location update & automatic device GPS watch
+  // 3. Throttled periodic driver / e-shuttle location update & automatic device GPS watch
+  // Throttled to write at most once every 10 seconds (or >15m movement) so Firestore transactions never collide with GPS writes
   useEffect(() => {
-    if (!navigator.geolocation || !currentUser) return;
+    if (!navigator.geolocation || !currentUser?.uid || availability === 'OFFLINE') return;
 
     const handleDriverGpsSuccess = async (position: GeolocationPosition) => {
       const { latitude, longitude } = position.coords;
-      if (availability !== 'OFFLINE' && driverProfile) {
+      const curProfile = driverProfileRef.current;
+      const curRide = activeRideRef.current;
+      const curRides = activeRidesRef.current;
+
+      // 300-METER PROXIMITY TRIGGER FOR DRIVER: Alert driver when within 300m of user pickup
+      if (
+        curRide?.status === 'DRIVER_ASSIGNED' &&
+        curRide.pickup?.latitude &&
+        curRide.pickup?.longitude
+      ) {
+        const distToPickupMeters = calculateDistanceMeters(
+          latitude,
+          longitude,
+          curRide.pickup.latitude,
+          curRide.pickup.longitude
+        );
+
+        if (distToPickupMeters <= 300 && driverAlerted300mRef.current !== curRide.id) {
+          driverAlerted300mRef.current = curRide.id || null;
+          playPickupChime('driver_approaching');
+          triggerHapticVibrate([200, 100, 200]);
+          speakPickupAnnouncement(
+            `Approaching pickup point in 300 meters. Prepare to stop for ${curRide.customerName}.`
+          );
+          sendNativePickupNotification('Approaching Pickup (~300m)', {
+            body: `You are ~${Math.round(distToPickupMeters)}m from ${curRide.pickup.address}. Prepare to stop for ${curRide.customerName}.`,
+          });
+          addAppNotification(
+            {
+              title: `Approaching Pickup (~${Math.round(distToPickupMeters)}m)`,
+              message: `Prepare to stop for ${curRide.customerName} at ${curRide.pickup.address}`,
+              type: 'proximity',
+              meta: { bookingId: curRide.id, distance: Math.round(distToPickupMeters) },
+            },
+            currentUser.uid
+          );
+          setDriverNotification({
+            id: String(Date.now()),
+            type: 'driver_approaching',
+            title: `Approaching Pickup (~${Math.round(distToPickupMeters)}m)!`,
+            message: `You are within 300m of ${curRide.pickup.address}. Prepare to stop for ${curRide.customerName}.`,
+            actionLabel: 'Mark Arrived',
+            onAction: () => {
+              handleDriverAction('DRIVER_ARRIVED', curRide.id);
+            },
+          });
+        }
+      }
+
+      // Throttle Firestore GPS writes to at most once every 10 seconds and only if moved >= 12 meters
+      const now = Date.now();
+      const elapsedMs = now - lastGpsWriteRef.current.time;
+      const movedMeters =
+        lastGpsWriteRef.current.time > 0
+          ? calculateDistanceMeters(
+              lastGpsWriteRef.current.lat,
+              lastGpsWriteRef.current.lng,
+              latitude,
+              longitude
+            )
+          : 999;
+
+      if (elapsedMs < 10000 && movedMeters < 15) {
+        return;
+      }
+
+      lastGpsWriteRef.current = { time: now, lat: latitude, lng: longitude };
+
+      if (curProfile) {
         try {
-          if (driverProfile.activeEbikeId) {
-            await updateEBikeGpsLocation(driverProfile.activeEbikeId, latitude, longitude, 22);
+          if (curProfile.activeEbikeId) {
+            await updateEBikeGpsLocation(curProfile.activeEbikeId, latitude, longitude, 22);
           } else {
             const updatedPoint: LocationPoint = {
               latitude,
               longitude,
-              address: driverProfile.currentLocation?.address || 'Live Driver GPS Location',
+              address: curProfile.currentLocation?.address || 'Live Driver GPS Location',
             };
-            const activeIds = activeRides.map((r) => r.id!).filter(Boolean);
+            const activeIds = curRides.map((r) => r.id!).filter(Boolean);
             await updateDriverLocation(currentUser.uid, updatedPoint, activeIds);
           }
         } catch (err) {
           console.error('Error updating driver live GPS:', err);
         }
       }
-
-      // 300-METER PROXIMITY TRIGGER FOR DRIVER: Alert driver when within 300m of user pickup
-      if (
-        activeRide?.status === 'DRIVER_ASSIGNED' &&
-        activeRide.pickup?.latitude &&
-        activeRide.pickup?.longitude
-      ) {
-        const distToPickupMeters = calculateDistanceMeters(
-          latitude,
-          longitude,
-          activeRide.pickup.latitude,
-          activeRide.pickup.longitude
-        );
-
-        if (distToPickupMeters <= 300 && driverAlerted300mRef.current !== activeRide.id) {
-          driverAlerted300mRef.current = activeRide.id;
-          playPickupChime('driver_approaching');
-          triggerHapticVibrate([200, 100, 200]);
-          speakPickupAnnouncement(`Approaching pickup point in 300 meters. Prepare to stop for ${activeRide.customerName}.`);
-          sendNativePickupNotification('Approaching Pickup (~300m)', {
-            body: `You are ~${Math.round(distToPickupMeters)}m from ${activeRide.pickup.address}. Prepare to stop for ${activeRide.customerName}.`,
-          });
-          addAppNotification({
-            title: `Approaching Pickup (~${Math.round(distToPickupMeters)}m)`,
-            message: `Prepare to stop for ${activeRide.customerName} at ${activeRide.pickup.address}`,
-            type: 'proximity',
-            meta: { bookingId: activeRide.id, distance: Math.round(distToPickupMeters) },
-          }, currentUser?.uid);
-          setDriverNotification({
-            id: String(Date.now()),
-            type: 'driver_approaching',
-            title: `Approaching Pickup (~${Math.round(distToPickupMeters)}m)!`,
-            message: `You are within 300m of ${activeRide.pickup.address}. Prepare to stop for ${activeRide.customerName}.`,
-            actionLabel: 'Mark Arrived',
-            onAction: () => {
-              handleDriverAction('DRIVER_ARRIVED');
-            },
-          });
-        }
-      }
     };
-
-    navigator.geolocation.getCurrentPosition(handleDriverGpsSuccess, () => {}, {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 0,
-    });
 
     const watchId = navigator.geolocation.watchPosition(handleDriverGpsSuccess, () => {}, {
       enableHighAccuracy: true,
       timeout: 15000,
-      maximumAge: 3000,
+      maximumAge: 8000,
     });
 
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [currentUser, availability, driverProfile, activeRides.length, activeRide?.id]);
+  }, [currentUser?.uid, availability]);
 
   // Toggle Online/Offline State
   const handleToggleOnline = async () => {
@@ -640,12 +704,12 @@ export const DriverHome: React.FC = () => {
 
       {/* Top Driver Header Bar */}
       <div className="absolute top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
-        <div className="flex items-center justify-between gap-1.5 sm:gap-2 pointer-events-auto max-w-md mx-auto w-full">
+        <div className="flex items-center justify-between gap-1 sm:gap-2 pointer-events-auto max-w-md mx-auto w-full">
           {/* Driver Profile & Status Pill (Click/Tap for Full Details Tooltip) */}
           <div
             onClick={() => setShowInfoTooltip((prev) => !prev)}
             title="Tap to view vehicle, zone & RFID details"
-            className="flex items-center gap-1.5 sm:gap-2 bg-white/95 border-2 border-[#0D47A1] backdrop-blur-md px-2.5 sm:px-3 py-1.5 rounded-full shadow-lg min-w-0 flex-1 cursor-pointer hover:bg-slate-50 transition-all active:scale-[0.98] overflow-hidden"
+            className="flex items-center gap-1.5 sm:gap-2 bg-white/95 border-2 border-[#0D47A1] backdrop-blur-md px-2 sm:px-3 py-1.5 rounded-full shadow-lg min-w-0 flex-1 cursor-pointer hover:bg-slate-50 transition-all active:scale-[0.98] overflow-hidden"
           >
             <img
               src={appLogo}
@@ -710,7 +774,7 @@ export const DriverHome: React.FC = () => {
           <button
             onClick={handleToggleOnline}
             disabled={availability === 'BUSY'}
-            className={`shrink-0 px-2.5 sm:px-3.5 py-1.5 rounded-full font-black text-[10px] sm:text-xs shadow-lg backdrop-blur transition-transform active:scale-95 uppercase flex items-center gap-1 sm:gap-1.5 border-2 ${
+            className={`shrink-0 px-2 sm:px-3.5 py-1.5 rounded-full font-black text-[10px] sm:text-xs shadow-lg backdrop-blur transition-transform active:scale-95 uppercase flex items-center gap-1 sm:gap-1.5 border-2 whitespace-nowrap ${
               availability === 'ONLINE'
                 ? 'bg-emerald-600 text-white border-emerald-700'
                 : availability === 'BUSY'
@@ -741,26 +805,26 @@ export const DriverHome: React.FC = () => {
             </div>
 
             <div className="space-y-1.5 text-slate-700">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="font-bold text-slate-500 text-[10px] uppercase">Driver Name:</span>
-                <span className="font-black text-[#0D47A1]">{driverProfile?.fullName || 'Driver'}</span>
+                <span className="font-black text-[#0D47A1] truncate max-w-[200px] text-right">{driverProfile?.fullName || 'Driver'}</span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="font-bold text-slate-500 text-[10px] uppercase">Assigned Vehicle:</span>
-                <span className="font-bold text-[#0D47A1]">
+                <span className="font-bold text-[#0D47A1] truncate max-w-[200px] text-right">
                   {sanitizeVehicleInfo(driverProfile?.vehicleInfo)}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="font-bold text-slate-500 text-[10px] uppercase">Operational Zone:</span>
-                <span className="font-bold text-[#0D47A1] flex items-center gap-1">
+                <span className="font-bold text-[#0D47A1] flex items-center gap-1 truncate max-w-[200px]">
                   {driverProfile?.zoneName ? `📍 ${driverProfile.zoneName}` : 'All Operational Zones'}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
                 <span className="font-bold text-slate-500 text-[10px] uppercase">Hardware Linking:</span>
                 {driverProfile?.activeEbikeId ? (
                   <span className="text-[10px] font-black bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -774,7 +838,7 @@ export const DriverHome: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
                 <span className="font-bold text-slate-500 text-[10px] uppercase">Zone Push Alerts (FCM):</span>
                 {fcmPushReady || driverProfile?.pushEnabled ? (
                   <span className="text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-400 px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -855,8 +919,8 @@ export const DriverHome: React.FC = () => {
 
         {/* SHUTTLE SEAT & POOLING CAPACITY BAR (Shown whenever driver is on duty or carrying passengers) */}
         {(availability !== 'OFFLINE' || activeRides.length > 0) && (
-          <div className="mb-2 bg-[#0D47A1] text-white border-2 border-white/80 rounded-2xl px-3.5 py-2 shadow-xl flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className="mb-2 bg-[#0D47A1] text-white border-2 border-white/80 rounded-2xl px-3.5 py-2 shadow-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <div className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <Users className="w-4 h-4 text-white" />
               </div>
@@ -894,10 +958,10 @@ export const DriverHome: React.FC = () => {
                     key={batch.key}
                     className="bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-2.5 space-y-2 shadow-sm"
                   >
-                    <div className="flex items-center justify-between text-xs font-black text-emerald-900">
-                      <span className="flex items-center gap-1.5 uppercase">
-                        <Users className="w-3.5 h-3.5 text-emerald-700" />
-                        <span>Same Stop: {batch.stationName}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-black text-emerald-900">
+                      <span className="flex items-center gap-1.5 uppercase min-w-0">
+                        <Users className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                        <span className="truncate">Same Stop: {batch.stationName}</span>
                       </span>
                       <span className="text-[10px] bg-emerald-200 text-emerald-950 px-2 py-0.5 rounded-full font-extrabold">
                         {batch.bookings.length} Bookings • {batch.totalPax} Pax
@@ -926,7 +990,7 @@ export const DriverHome: React.FC = () => {
             {/* 2. ACTIVE POOLED BOOKINGS LIST */}
             {activeRides.length > 0 && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between px-1">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
                   <span className="text-[11px] font-black uppercase tracking-wider text-[#0D47A1]">
                     Active Pooled Riders ({activeRides.length}/{MAX_POOLED_BOOKINGS} Bookings • {occupiedSeats}/{MAX_SHUTTLE_PASSENGERS} Pax)
                   </span>
@@ -944,14 +1008,14 @@ export const DriverHome: React.FC = () => {
                     <div
                       key={ride.id}
                       onClick={() => setSelectedMapBookingId(ride.id || null)}
-                      className={`rounded-2xl p-3.5 space-y-2.5 border-2 transition-all cursor-pointer ${
+                      className={`rounded-2xl p-3.5 space-y-2.5 border-2 transition-all cursor-pointer min-w-0 overflow-hidden ${
                         isMapFocused
                           ? 'bg-[#E3F2FD]/60 border-[#0D47A1] shadow-md'
                           : 'bg-[#F8FAFC] border-[#0D47A1]/30 hover:border-[#0D47A1]'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2 border-b border-[#0D47A1]/20 pb-2">
-                        <div className="min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#0D47A1]/20 pb-2">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-[9px] font-black bg-[#0D47A1] text-white px-2 py-0.5 rounded-full uppercase">
                               Pool #{idx + 1}
@@ -1002,23 +1066,23 @@ export const DriverHome: React.FC = () => {
                       </div>
 
                       {/* Pickup & Drop-off Stations */}
-                      <div className="space-y-1 text-xs bg-white p-2.5 rounded-xl border border-[#0D47A1]/30">
-                        <div className="flex items-start gap-1.5">
+                      <div className="space-y-1 text-xs bg-white p-2.5 rounded-xl border border-[#0D47A1]/30 min-w-0">
+                        <div className="flex items-start gap-1.5 min-w-0">
                           <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">
                             FROM
                           </span>
-                          <span className="text-slate-700 font-semibold truncate">{ride.pickup.address}</span>
+                          <span className="text-slate-700 font-semibold truncate min-w-0 flex-1">{ride.pickup.address}</span>
                         </div>
-                        <div className="flex items-start gap-1.5 pt-1 border-t border-slate-100">
+                        <div className="flex items-start gap-1.5 pt-1 border-t border-slate-100 min-w-0">
                           <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">
                             TO
                           </span>
-                          <span className="text-slate-700 font-semibold truncate">{ride.destination.address}</span>
+                          <span className="text-slate-700 font-semibold truncate min-w-0 flex-1">{ride.destination.address}</span>
                         </div>
                       </div>
 
                       {/* Per-Booking Action Controls */}
-                      <div className="flex items-center gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
                         {(ride.status === 'DRIVER_ASSIGNED' || ride.status === 'DRIVER_ARRIVING') && (
                           <>
                             <button
@@ -1085,16 +1149,16 @@ export const DriverHome: React.FC = () => {
             {/* 3. NEARBY POOLABLE REQUESTS QUEUE (Visible while shuttle has remaining seats < 3) */}
             {canPoolMore && (
               <div className="space-y-2.5 pt-1">
-                <div className="flex items-center justify-between px-1">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping"></span>
+                <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping shrink-0"></span>
                     <h3 className="text-xs font-black text-[#0D47A1] uppercase tracking-wider">
                       {activeRides.length > 0
                         ? `Add Pooled Riders (${nearbyRequests.length} Nearby)`
                         : `Nearby Pick-up Requests (${nearbyRequests.length})`}
                     </h3>
                   </div>
-                  <span className="text-[10px] font-black uppercase bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-black uppercase bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1] px-2 py-0.5 rounded-full shrink-0">
                     {remainingSeats} Seat{remainingSeats > 1 ? 's' : ''} Available
                   </span>
                 </div>
@@ -1117,13 +1181,13 @@ export const DriverHome: React.FC = () => {
                       return (
                         <div
                           key={req.id}
-                          className="bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-2xl p-3 space-y-2.5 shadow-sm"
+                          className="bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-2xl p-3 space-y-2.5 shadow-sm min-w-0 overflow-hidden"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <h4 className="font-bold text-sm text-[#0D47A1]">{req.customerName || 'User'}</h4>
-                                <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <h4 className="font-bold text-sm text-[#0D47A1] truncate">{req.customerName || 'User'}</h4>
+                                <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase shrink-0">
                                   <Users className="w-3 h-3" />
                                   <span>{reqPax} Pax</span>
                                 </span>
@@ -1137,18 +1201,18 @@ export const DriverHome: React.FC = () => {
                             </span>
                           </div>
 
-                          <div className="space-y-1 text-xs text-slate-700 bg-white p-2.5 rounded-xl border border-[#0D47A1]/40">
-                            <div className="flex items-start gap-1.5">
+                          <div className="space-y-1 text-xs text-slate-700 bg-white p-2.5 rounded-xl border border-[#0D47A1]/40 min-w-0">
+                            <div className="flex items-start gap-1.5 min-w-0">
                               <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1 py-0.5 rounded uppercase shrink-0">
                                 FROM
                               </span>
-                              <span className="truncate font-medium">{req.pickup.address}</span>
+                              <span className="truncate font-medium min-w-0 flex-1">{req.pickup.address}</span>
                             </div>
-                            <div className="flex items-start gap-1.5">
+                            <div className="flex items-start gap-1.5 min-w-0">
                               <span className="text-[9px] font-mono font-bold text-white bg-[#0D47A1] px-1 py-0.5 rounded uppercase shrink-0">
                                 TO
                               </span>
-                              <span className="truncate font-medium">{req.destination.address}</span>
+                              <span className="truncate font-medium min-w-0 flex-1">{req.destination.address}</span>
                             </div>
                           </div>
 

@@ -67,13 +67,13 @@ export const PasswordExpiryNotification: React.FC = () => {
         role="dialog"
         aria-labelledby="password-expiry-title"
       >
-        <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-3">
+        <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-amber-50 border-2 border-amber-500 text-amber-600 flex items-center justify-center shrink-0 shadow-inner">
               <ShieldAlert className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2 py-0.5 bg-rose-100 border border-rose-400 text-rose-900 rounded-full text-[9px] font-black uppercase tracking-wider">
                   Security Rotation Due
                 </span>
@@ -86,7 +86,7 @@ export const PasswordExpiryNotification: React.FC = () => {
           <button
             type="button"
             onClick={handleDismiss}
-            className="text-slate-400 hover:text-slate-700 p-1 rounded-xl hover:bg-slate-100 transition-colors"
+            className="text-slate-400 hover:text-slate-700 p-1 rounded-xl hover:bg-slate-100 transition-colors shrink-0"
             title="Remind me later"
           >
             <X className="w-5 h-5" />

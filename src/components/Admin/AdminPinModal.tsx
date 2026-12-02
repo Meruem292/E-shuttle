@@ -156,7 +156,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
   return (
     <div className="fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
       <div
-        className={`bg-white border-2 border-[#0D47A1] rounded-3xl p-5 sm:p-6 max-w-sm w-full shadow-2xl space-y-4 relative transition-transform ${
+        className={`bg-white border-2 border-[#0D47A1] rounded-3xl p-5 sm:p-6 max-w-sm w-full max-h-[92vh] overflow-y-auto shadow-2xl space-y-4 relative transition-transform ${
           isShaking ? 'animate-shake' : ''
         }`}
       >
@@ -237,7 +237,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
           </div>
 
           {/* Show / Hide Toggle */}
-          <div className="flex items-center justify-between px-2 text-[11px] text-slate-500 font-medium">
+          <div className="flex flex-wrap items-center justify-between gap-1 px-2 text-[11px] text-slate-500 font-medium">
             <button
               type="button"
               onClick={() => setShowPin(!showPin)}

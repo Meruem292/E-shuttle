@@ -84,8 +84,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   if (variant === 'banner') {
     return (
       <>
-        <div className={`z-50 bg-[#0D47A1] text-white shadow-2xl border-b border-blue-400/30 px-3.5 py-2.5 flex items-center justify-between gap-3 animate-in slide-in-from-top duration-300 ${className}`}>
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className={`z-50 bg-[#0D47A1] text-white shadow-2xl border-b border-blue-400/30 px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 animate-in slide-in-from-top duration-300 ${className}`}>
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <img
               src={officialLogo}
               onError={(e) => {
@@ -95,9 +95,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               className="w-9 h-9 rounded-xl object-cover border border-white/30 shrink-0 shadow-md"
             />
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-black text-xs tracking-tight text-white uppercase">Install E-Shuttle App</span>
-                <span className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.2 rounded-full uppercase tracking-wider">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-black text-xs tracking-tight text-white uppercase truncate">Install E-Shuttle App</span>
+                <span className="bg-amber-400 text-slate-950 text-[9px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider shrink-0">
                   Official
                 </span>
               </div>
@@ -107,7 +107,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
             <button
               onClick={handleInstallClick}
               disabled={installing}
@@ -324,36 +324,36 @@ const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
         <div className="flex items-center bg-slate-950 p-1 rounded-2xl border border-slate-800 gap-1">
           <button
             onClick={() => setActiveTab('android')}
-            className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 min-w-0 py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'android'
                 ? 'bg-blue-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>Android</span>
+            <Smartphone className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Android</span>
           </button>
           <button
             onClick={() => setActiveTab('ios')}
-            className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 min-w-0 py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'ios'
                 ? 'bg-blue-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Smartphone className="w-3.5 h-3.5 text-purple-300" />
-            <span>iPhone / iOS</span>
+            <Smartphone className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+            <span className="truncate">iPhone / iOS</span>
           </button>
           <button
             onClick={() => setActiveTab('desktop')}
-            className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 min-w-0 py-1.5 px-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'desktop'
                 ? 'bg-blue-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Monitor className="w-3.5 h-3.5" />
-            <span>Desktop</span>
+            <Monitor className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Desktop</span>
           </button>
         </div>
 
@@ -458,10 +458,10 @@ const PWAInstallModal: React.FC<PWAInstallModalProps> = ({
         )}
 
         {/* Quick Link Share & Close actions */}
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-1">
           <button
             onClick={handleCopyLink}
-            className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 px-3 rounded-2xl text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer border border-slate-700"
+            className="flex-1 min-w-0 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 px-3 rounded-2xl text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer border border-slate-700"
           >
             {copied ? (
               <>

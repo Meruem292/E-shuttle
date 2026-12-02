@@ -694,59 +694,59 @@ void sendRfidTapToFirebase(String rfidUid) {
   return (
     <div className="space-y-6 text-[#0D47A1]">
       {/* Subtabs Selector Header */}
-      <div className="flex items-center gap-1 bg-white border-2 border-[#0D47A1] p-1 rounded-2xl text-xs overflow-x-auto shadow-sm">
+      <div className="flex flex-wrap items-center gap-1 bg-white border-2 border-[#0D47A1] p-1 rounded-2xl text-xs shadow-sm">
         <button
           onClick={() => setActiveTab('map')}
           title="View live GPS map of all e-shuttle devices"
-          className={`px-3.5 py-2 rounded-xl font-black transition-colors whitespace-nowrap uppercase tracking-wider flex items-center gap-1.5 ${
+          className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-black transition-colors uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'map' ? 'bg-[#0D47A1] text-white shadow-md' : 'text-[#0D47A1] hover:bg-[#E3F2FD]'
           }`}
         >
-          <MapPin className="w-4 h-4" />
+          <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span>Map</span>
         </button>
 
         <button
           onClick={() => setActiveTab('shuttles')}
           title="Manage registered e-shuttle hardware units"
-          className={`px-3.5 py-2 rounded-xl font-black transition-colors whitespace-nowrap uppercase tracking-wider flex items-center gap-1.5 ${
+          className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-black transition-colors uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'shuttles' ? 'bg-[#0D47A1] text-white shadow-md' : 'text-[#0D47A1] hover:bg-[#E3F2FD]'
           }`}
         >
-          <Bike className="w-4 h-4" />
+          <Bike className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span>E-Shuttles ({ebikes.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('rfid')}
           title="Pair RFID cards to driver accounts"
-          className={`px-3.5 py-2 rounded-xl font-black transition-colors whitespace-nowrap uppercase tracking-wider flex items-center gap-1.5 ${
+          className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-black transition-colors uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'rfid' ? 'bg-[#0D47A1] text-white shadow-md' : 'text-[#0D47A1] hover:bg-[#E3F2FD]'
           }`}
         >
-          <CreditCard className="w-4 h-4" />
+          <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span>Driver RFID</span>
         </button>
 
         <button
           onClick={() => setActiveTab('simulator')}
           title="Test GPS movements and RFID badge taps"
-          className={`px-3.5 py-2 rounded-xl font-black transition-colors whitespace-nowrap uppercase tracking-wider flex items-center gap-1.5 ${
+          className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-black transition-colors uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'simulator' ? 'bg-[#0D47A1] text-white shadow-md' : 'text-[#0D47A1] hover:bg-[#E3F2FD]'
           }`}
         >
-          <Cpu className="w-4 h-4" />
+          <Cpu className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span>Simulator</span>
         </button>
 
         <button
           onClick={() => setActiveTab('esp32_code')}
           title="View and copy ESP32 C++ firmware"
-          className={`px-3.5 py-2 rounded-xl font-black transition-colors whitespace-nowrap uppercase tracking-wider flex items-center gap-1.5 ${
+          className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-black transition-colors uppercase tracking-wider flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs ${
             activeTab === 'esp32_code' ? 'bg-[#0D47A1] text-white shadow-md' : 'text-[#0D47A1] hover:bg-[#E3F2FD]'
           }`}
         >
-          <Code2 className="w-4 h-4" />
+          <Code2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
           <span>ESP32 Code</span>
         </button>
       </div>
@@ -850,14 +850,14 @@ void sendRfidTapToFirebase(String rfidUid) {
                   return (
                     <div
                       key={bike.deviceId}
-                      className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md relative text-[#0D47A1]"
+                      className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 space-y-3 shadow-md relative text-[#0D47A1] min-w-0 overflow-hidden"
                     >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-black text-[#0D47A1]">{bike.name}</span>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-black text-[#0D47A1] break-words">{bike.name}</span>
                             <span
-                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border shrink-0 ${
                                 bike.status === 'IN_USE'
                                   ? 'bg-[#E3F2FD] text-[#0D47A1] border-[#0D47A1]'
                                   : bike.status === 'AVAILABLE'
@@ -869,7 +869,7 @@ void sendRfidTapToFirebase(String rfidUid) {
                             </span>
                           </div>
                           <div className="text-[10px] text-slate-500 font-mono mt-0.5 flex flex-wrap items-center gap-1.5">
-                            <span>ID: <b className="text-[#0D47A1]">{bike.deviceId}</b> | Plate #: {bike.serialNumber}</span>
+                            <span className="break-all">ID: <b className="text-[#0D47A1]">{bike.deviceId}</b> | Plate #: {bike.serialNumber}</span>
                             {bike.zoneName && (
                               <span className="bg-[#0D47A1] text-white px-2 py-0.5 rounded-md font-sans font-bold text-[9px] uppercase">
                                 📍 {bike.zoneName}
@@ -878,7 +878,7 @@ void sendRfidTapToFirebase(String rfidUid) {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             onClick={() => handleOpenEditModal(bike)}
                             className="px-2.5 py-1 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 rounded-lg text-[10px] font-black uppercase transition-colors flex items-center gap-1 shadow-xs"
@@ -901,12 +901,12 @@ void sendRfidTapToFirebase(String rfidUid) {
 
                       {/* Driver & RFID Status */}
                       <div className="bg-[#F8FAFC] border border-[#0D47A1]/40 rounded-2xl p-3 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[10px] text-slate-500 uppercase font-bold">Assigned Driver:</span>
                           {bike.currentDriverId ? (
-                            <span className="font-black text-[#0D47A1] flex items-center gap-1.5">
-                              <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping"></span>
-                              <span>{bike.currentDriverName || assignedDriver?.fullName || 'Active Driver'}</span>
+                            <span className="font-black text-[#0D47A1] flex items-center gap-1.5 min-w-0">
+                              <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping shrink-0"></span>
+                              <span className="truncate">{bike.currentDriverName || assignedDriver?.fullName || 'Active Driver'}</span>
                             </span>
                           ) : (
                             <span className="text-slate-400 italic font-medium">No driver assigned</span>
@@ -915,9 +915,9 @@ void sendRfidTapToFirebase(String rfidUid) {
 
                         {bike.lastRfidCardUid && (
                           <div className="flex flex-col gap-1 text-[11px] border-t border-[#0D47A1]/20 pt-1.5">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-slate-500 font-medium">Last Scanned Card:</span>
-                              <span className="font-mono text-[#0D47A1] font-bold bg-[#E3F2FD] px-2 py-0.5 rounded-lg border border-[#0D47A1]">
+                              <span className="font-mono text-[#0D47A1] font-bold bg-[#E3F2FD] px-2 py-0.5 rounded-lg border border-[#0D47A1] break-all">
                                 {bike.lastRfidCardUid}
                               </span>
                             </div>
@@ -939,14 +939,14 @@ void sendRfidTapToFirebase(String rfidUid) {
 
                               if (bike.currentDriverId !== matchedDrv.uid) {
                                 return (
-                                  <div className="flex items-center justify-between pt-1">
-                                    <span className="text-[10px] font-bold text-[#0D47A1]">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                    <span className="text-[10px] font-bold text-[#0D47A1] min-w-0 break-words">
                                       Recognized Driver: {matchedDrv.fullName}
                                     </span>
                                     <button
                                       onClick={() => processRfidTapEvent(bike.deviceId, bike.lastRfidCardUid!)}
                                       title="Manually bind driver to this e-shuttle"
-                                      className="px-2.5 py-1 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-[10px] rounded-lg shadow uppercase"
+                                      className="px-2.5 py-1 bg-[#0D47A1] hover:bg-[#1565C0] text-white font-black text-[10px] rounded-lg shadow uppercase shrink-0"
                                     >
                                       Assign {matchedDrv.fullName}
                                     </button>
@@ -966,7 +966,7 @@ void sendRfidTapToFirebase(String rfidUid) {
                       </div>
 
                       {/* GPS & Speed */}
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
                         <div className="text-slate-600 font-medium">
                           <span>
                             {bike.location
@@ -991,7 +991,7 @@ void sendRfidTapToFirebase(String rfidUid) {
       {activeTab === 'rfid' && (
         <div className="space-y-6">
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 shadow-xl space-y-4 max-w-lg text-[#0D47A1]">
-            <h3 className="text-sm font-black text-[#0D47A1] flex items-center justify-between">
+            <h3 className="text-sm font-black text-[#0D47A1] flex flex-wrap items-center justify-between gap-2">
               <span>Link Driver RFID Card</span>
               <span className="text-[10px] text-[#0D47A1] bg-[#E3F2FD] px-2.5 py-0.5 rounded-full border border-[#0D47A1] uppercase font-mono flex items-center gap-1 font-bold">
                 <Cpu className="w-3 h-3 text-[#0D47A1]" />
@@ -1001,26 +1001,26 @@ void sendRfidTapToFirebase(String rfidUid) {
 
             {/* Live Hardware Scan Alert Banner */}
             {latestAdminScan && (
-              <div className="p-3 bg-[#E3F2FD] border border-[#0D47A1] rounded-2xl flex items-center justify-between text-xs text-[#0D47A1] shadow-sm animate-in fade-in">
-                <div className="flex items-center gap-2">
+              <div className="p-3 bg-[#E3F2FD] border border-[#0D47A1] rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-[#0D47A1] shadow-sm animate-in fade-in">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="w-2 h-2 bg-[#0D47A1] rounded-full animate-ping shrink-0" />
-                  <span>
-                    <strong>ESP32 Hardware Scan:</strong> UID <code className="font-mono bg-white px-1.5 py-0.5 rounded text-[#0D47A1] font-bold border border-[#0D47A1]">{latestAdminScan.rfidUid}</code>
+                  <span className="break-words">
+                    <strong>ESP32 Hardware Scan:</strong> UID <code className="font-mono bg-white px-1.5 py-0.5 rounded text-[#0D47A1] font-bold border border-[#0D47A1] break-all">{latestAdminScan.rfidUid}</code>
                   </span>
                 </div>
-                <span className="text-[9px] text-[#0D47A1] font-bold uppercase">Auto-filled</span>
+                <span className="text-[9px] text-[#0D47A1] font-bold uppercase shrink-0">Auto-filled</span>
               </div>
             )}
 
             {/* Instruction Tip */}
             <div className="p-3 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-2xl text-[11px] text-[#0D47A1] space-y-1">
-              <div className="font-bold text-[#0D47A1] flex items-center justify-between">
+              <div className="font-bold text-[#0D47A1] flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1">💡 Rapid Registration Tip</span>
                 <button
                   type="button"
                   onClick={() => setShowTipExplanation(!showTipExplanation)}
                   title="Explain tip"
-                  className="w-5 h-5 rounded-full bg-white text-[#0D47A1] font-black text-[11px] flex items-center justify-center border border-[#0D47A1]/40 hover:bg-[#0D47A1] hover:text-white transition-all shadow-xs"
+                  className="w-5 h-5 rounded-full bg-white text-[#0D47A1] font-black text-[11px] flex items-center justify-center border border-[#0D47A1]/40 hover:bg-[#0D47A1] hover:text-white transition-all shadow-xs shrink-0"
                 >
                   ?
                 </button>
@@ -1033,14 +1033,14 @@ void sendRfidTapToFirebase(String rfidUid) {
             </div>
 
             {selectedDriverForRfid && (
-              <div className="p-3 bg-[#E3F2FD] border border-[#0D47A1] rounded-2xl flex items-center justify-between text-xs text-[#0D47A1]">
-                <span className="font-semibold">
+              <div className="p-3 bg-[#E3F2FD] border border-[#0D47A1] rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-[#0D47A1]">
+                <span className="font-semibold min-w-0 break-words">
                   ⚡ Target Driver: <strong className="text-[#0D47A1]">{drivers.find((d) => d.uid === selectedDriverForRfid)?.fullName || 'Selected Driver'}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelectedDriverForRfid('')}
-                  className="text-[10px] text-[#0D47A1] hover:underline font-bold uppercase"
+                  className="text-[10px] text-[#0D47A1] hover:underline font-bold uppercase shrink-0"
                 >
                   Clear Selection
                 </button>
@@ -1104,22 +1104,22 @@ void sendRfidTapToFirebase(String rfidUid) {
               {drivers.map((drv) => (
                 <div
                   key={drv.uid}
-                  className="bg-white border-2 border-[#0D47A1] rounded-2xl p-4 flex items-center justify-between shadow-md text-[#0D47A1]"
+                  className="bg-white border-2 border-[#0D47A1] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 shadow-md text-[#0D47A1]"
                 >
-                  <div>
-                    <div className="text-xs font-black text-[#0D47A1]">{drv.fullName}</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-[#0D47A1] truncate">{drv.fullName}</div>
                     <div className="text-[10px] text-slate-500 font-medium">{drv.phone}</div>
                   </div>
 
                   {drv.rfidCardUid ? (
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <span className="font-mono text-xs font-black text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2.5 py-1 rounded-xl">
                         {drv.rfidCardUid}
                       </span>
                       <div className="text-[9px] text-[#0D47A1] font-bold mt-1">Paired & Ready</div>
                     </div>
                   ) : (
-                    <span className="text-[10px] text-slate-500 bg-slate-100 px-2 py-1 rounded-lg font-medium">
+                    <span className="text-[10px] text-slate-500 bg-slate-100 px-2 py-1 rounded-lg font-medium shrink-0">
                       No Card Paired
                     </span>
                   )}
@@ -1134,19 +1134,19 @@ void sendRfidTapToFirebase(String rfidUid) {
       {activeTab === 'simulator' && (
         <div className="space-y-6">
           <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 shadow-xl space-y-5 text-[#0D47A1]">
-            <div className="flex items-center justify-between border-b border-[#0D47A1]/30 pb-3">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0D47A1]/30 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
                 <h3 className="text-sm font-black text-[#0D47A1]">Virtual Hardware & Telemetry Simulator</h3>
               </div>
-              <span className="text-[10px] font-black text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2.5 py-1 rounded-full uppercase">
+              <span className="text-[10px] font-black text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1] px-2.5 py-1 rounded-full uppercase shrink-0">
                 Direct Firestore REST
               </span>
             </div>
 
             {/* Hardware Mode Button Trigger Toggle */}
             <div className="p-3 bg-[#F8FAFC] border border-[#0D47A1]/40 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-              <div className="space-y-0.5">
-                <div className="text-xs font-black text-[#0D47A1] flex items-center gap-2">
+              <div className="space-y-0.5 min-w-0">
+                <div className="text-xs font-black text-[#0D47A1] flex flex-wrap items-center gap-2">
                   <span>ESP32 Hardware Button: Admin Registration Mode</span>
                   <span
                     className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full border ${
@@ -1289,12 +1289,12 @@ void sendRfidTapToFirebase(String rfidUid) {
 
             {/* GPS Telemetry Controls */}
             <div className="border-t border-[#0D47A1]/30 pt-4 space-y-3">
-              <h4 className="text-xs font-black text-[#0D47A1] flex items-center justify-between">
+              <h4 className="text-xs font-black text-[#0D47A1] flex flex-wrap items-center justify-between gap-1">
                 <span>GPS Live Telemetry Broadcast</span>
                 <span className="text-[10px] text-slate-500 font-normal">Push location coordinates to map</span>
               </h4>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="text-[9px] text-slate-500 uppercase font-bold">Latitude</label>
                   <input
@@ -1326,11 +1326,11 @@ void sendRfidTapToFirebase(String rfidUid) {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   onClick={handleSendSimulatedGps}
                   title="Broadcast single GPS coordinate update"
-                  className="flex-1 py-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 uppercase shadow-sm"
+                  className="flex-1 min-w-[160px] py-2.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 uppercase shadow-sm"
                 >
                   <span>Push Single GPS Update</span>
                 </button>
@@ -1338,7 +1338,7 @@ void sendRfidTapToFirebase(String rfidUid) {
                 <button
                   onClick={() => setGpsSimulating(!gpsSimulating)}
                   title="Toggle continuous route simulation"
-                  className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors uppercase ${
+                  className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-colors uppercase ${
                     gpsSimulating
                       ? 'bg-amber-600 hover:bg-amber-700 text-white animate-pulse'
                       : 'bg-[#0D47A1] hover:bg-[#1565C0] text-white'
@@ -1355,8 +1355,8 @@ void sendRfidTapToFirebase(String rfidUid) {
       {/* 4. ESP32 FIRMWARE ARDUINO C++ CODE GENERATOR */}
       {activeTab === 'esp32_code' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
               <h3 className="text-sm font-black text-[#0D47A1]">
                 <span>ESP32 Arduino C++ Firmware Code</span>
               </h3>
@@ -1367,7 +1367,7 @@ void sendRfidTapToFirebase(String rfidUid) {
 
             <button
               onClick={copyCodeToClipboard}
-              className="px-3.5 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md active:scale-95 transition-transform uppercase"
+              className="px-3.5 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-md active:scale-95 transition-transform uppercase shrink-0"
             >
               <span>{copiedCode ? 'Copied Code!' : 'Copy Code'}</span>
             </button>
@@ -1382,15 +1382,15 @@ void sendRfidTapToFirebase(String rfidUid) {
       {/* 5. EDIT E-SHUTTLE MODAL */}
       {editingBike && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-6 shadow-2xl max-w-lg w-full space-y-5 relative text-[#0D47A1]">
-            <div className="flex items-center justify-between pb-3 border-b border-[#0D47A1]/20">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-2xl bg-[#E3F2FD] border border-[#0D47A1] flex items-center justify-center text-[#0D47A1]">
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 sm:p-6 shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto space-y-5 relative text-[#0D47A1]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#0D47A1]/20">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-9 h-9 rounded-2xl bg-[#E3F2FD] border border-[#0D47A1] flex items-center justify-center text-[#0D47A1] shrink-0">
                   <Edit2 className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-black text-[#0D47A1]">Edit E-Shuttle</h3>
-                  <div className="text-[10px] text-slate-500 font-mono">
+                  <div className="text-[10px] text-slate-500 font-mono truncate">
                     Hardware ID: <span className="font-bold text-[#0D47A1]">{editingBike.deviceId}</span>
                   </div>
                 </div>
@@ -1398,7 +1398,7 @@ void sendRfidTapToFirebase(String rfidUid) {
               <button
                 type="button"
                 onClick={() => setEditingBike(null)}
-                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors shrink-0"
                 title="Close"
               >
                 <X className="w-4 h-4" />
@@ -1497,7 +1497,7 @@ void sendRfidTapToFirebase(String rfidUid) {
                 )}
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#0D47A1]/20">
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-[#0D47A1]/20">
                 <button
                   type="button"
                   disabled={isSavingEdit}

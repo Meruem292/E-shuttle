@@ -102,12 +102,12 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
         aria-label="Incoming pickup request alert"
         className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs animate-in fade-in duration-200 pointer-events-auto"
       >
-        <div className="w-full max-w-md bg-white border-4 border-amber-500 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="w-full max-w-md bg-white border-4 border-amber-500 rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
           {/* High-Visibility Alert Header */}
-          <div className="bg-amber-500 px-5 py-4 flex items-center justify-between gap-3 text-slate-950">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-slate-950 text-amber-400 flex items-center justify-center shrink-0 shadow-lg animate-bounce">
-                <Bell className="w-6 h-6" />
+          <div className="bg-amber-500 px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-2 text-slate-950 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-slate-950 text-amber-400 flex items-center justify-center shrink-0 shadow-lg animate-bounce">
+                <Bell className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0">
                 <span className="inline-block text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-md bg-slate-950 text-amber-400">
@@ -140,7 +140,7 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
           </div>
 
           {/* Center Giant Request & Passenger Counters */}
-          <div className="p-5 space-y-4">
+          <div className="p-4 sm:p-5 space-y-3.5 sm:space-y-4 overflow-y-auto">
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-center shadow-xs">
                 <p className="text-[10px] font-black uppercase tracking-widest text-amber-800">
@@ -181,7 +181,7 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
                 {notification.requestItems.slice(0, 4).map((item, idx) => (
                   <div
                     key={item.id || idx}
-                    className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2.5"
+                    className="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 min-w-0"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -197,16 +197,16 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 space-y-0.5 text-[11px] text-slate-600 font-semibold">
-                        <p className="truncate flex items-center gap-1">
+                      <div className="mt-1 space-y-0.5 text-[11px] text-slate-600 font-semibold min-w-0">
+                        <p className="min-w-0 flex items-center gap-1">
                           <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
-                          <span className="font-bold text-slate-800">Pickup:</span>{' '}
-                          {item.pickupAddress.split('(')[0].trim()}
+                          <span className="font-bold text-slate-800 shrink-0">Pickup:</span>
+                          <span className="truncate min-w-0">{item.pickupAddress.split('(')[0].trim()}</span>
                         </p>
-                        <p className="truncate flex items-center gap-1">
+                        <p className="min-w-0 flex items-center gap-1">
                           <Navigation className="w-3 h-3 text-blue-600 shrink-0" />
-                          <span className="font-bold text-slate-800">Drop-off:</span>{' '}
-                          {item.destinationAddress.split('(')[0].trim()}
+                          <span className="font-bold text-slate-800 shrink-0">Drop-off:</span>
+                          <span className="truncate min-w-0">{item.destinationAddress.split('(')[0].trim()}</span>
                         </p>
                       </div>
                     </div>
@@ -304,7 +304,7 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
       className="fixed top-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-96 z-50 animate-in slide-in-from-top duration-300 pointer-events-auto"
     >
       <div
-        className={`${theme.bg} ${theme.border} border-2 text-white rounded-2xl shadow-2xl p-3.5 flex items-start gap-3 backdrop-blur-xs`}
+        className={`${theme.bg} ${theme.border} border-2 text-white rounded-2xl shadow-2xl p-3.5 flex items-start gap-3 backdrop-blur-xs min-w-0`}
       >
         <div
           className={`w-10 h-10 rounded-xl ${theme.iconBg} flex items-center justify-center font-black shrink-0 shadow-md`}
@@ -332,7 +332,7 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
 
           {/* Quick Actions if available */}
           {(notification.actionLabel || notification.driverPhone) && (
-            <div className="flex items-center gap-2 mt-2 pt-1.5 border-t border-white/20">
+            <div className="flex flex-wrap items-center gap-2 mt-2 pt-1.5 border-t border-white/20">
               {notification.actionLabel && notification.onAction && (
                 <button
                   type="button"
