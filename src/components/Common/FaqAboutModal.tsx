@@ -296,7 +296,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     </span>
                     <h4 className="text-sm font-black text-[#0D47A1]">Pick Your Area, Stops & Riders</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      On the Home tab, choose your area (or tap &quot;Find My Area&quot;), then follow Step 1 (Pickup Stop), Step 2 (Where are you going?), and Step 3 (1, 2, or 3 People).
+                      On the Home tab, choose your area (or tap &quot;Find My Area&quot;), then follow Step 1 (Pickup Stop), Step 2 (Where are you going?), and Step 3 (1 to 6 People).
                     </p>
                   </div>
 

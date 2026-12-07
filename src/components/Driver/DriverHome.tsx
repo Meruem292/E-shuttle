@@ -946,7 +946,7 @@ export const DriverHome: React.FC = () => {
               }`}
             >
               {remainingSeats === 0 || activeRides.length >= MAX_POOLED_BOOKINGS
-                ? 'Full (3/3)'
+                ? `Full (${MAX_SHUTTLE_PASSENGERS}/${MAX_SHUTTLE_PASSENGERS})`
                 : `${remainingSeats} Seat${remainingSeats > 1 ? 's' : ''} Free`}
             </span>
           </div>

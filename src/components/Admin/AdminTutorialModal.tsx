@@ -244,7 +244,7 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
         },
         {
           title: 'Pick Stops & Group Size',
-          desc: 'Follow Step 1 (Pickup Stop), Step 2 (Where are you going?), and Step 3 (1, 2, or 3 People).',
+          desc: 'Follow Step 1 (Pickup Stop), Step 2 (Where are you going?), and Step 3 (1 to 6 People).',
         },
       ],
       quickTip: 'Tap "Use Closest Pickup Stop" if you are not sure which stop is nearest to you.',
@@ -308,7 +308,7 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
         },
         {
           title: 'Check Shuttle Seats',
-          desc: 'The top bar shows how many seats (out of 3) are used or free.',
+          desc: 'The top bar shows how many seats (out of 6) are used or free.',
         },
       ],
       quickTip: 'Keep location/GPS turned on so riders can see your shuttle coming.',

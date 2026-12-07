@@ -21,6 +21,8 @@ import {
   ArrowRight,
   Headphones,
   Users,
+  Minus,
+  Plus,
 } from 'lucide-react';
 import {
   calculateFare,
@@ -41,6 +43,7 @@ import {
   updateBookingStatus,
   listenToCustomerActiveBooking,
   listenToOnlineDrivers,
+  MAX_SHUTTLE_PASSENGERS,
 } from '../../services/bookingService';
 import { useBackHandler } from '../../contexts/NativeBackContext';
 import { useAppLogo, markLogoUrlAsFailed, officialLogoFallback } from '../../services/logoService';
@@ -1519,7 +1522,7 @@ export const HomeMapBooking: React.FC = () => {
               </span>
             </button>
 
-            {/* NUMBERED STEP 3: NUMBER OF RIDERS */}
+            {/* NUMBERED STEP 3: NUMBER OF RIDERS (1 TO 6 STEPPER) */}
             <div className="bg-[#F8FAFC] rounded-2xl p-3 border border-[#0D47A1]/30 space-y-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-6 h-6 rounded-full bg-[#0D47A1] text-white text-xs font-black flex items-center justify-center shrink-0">
@@ -1530,29 +1533,40 @@ export const HomeMapBooking: React.FC = () => {
                     Step 3 · How many people are riding?
                   </div>
                   <div className="text-[11px] text-slate-500 font-medium">
-                    Shuttle fits up to 3 seats total
+                    Shuttle fits up to {MAX_SHUTTLE_PASSENGERS} seats total
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
-                {[1, 2, 3].map((count) => {
-                  const isSelected = passengerCount === count;
-                  return (
-                    <button
-                      key={count}
-                      type="button"
-                      onClick={() => setPassengerCount(count)}
-                      className={`min-h-[44px] px-2 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 border whitespace-nowrap ${
-                        isSelected
-                          ? 'bg-[#0D47A1] text-white border-[#0D47A1] shadow-sm'
-                          : 'bg-white text-[#0D47A1] border-[#0D47A1]/35 hover:bg-[#E3F2FD]'
-                      }`}
-                    >
-                      {count === 1 ? '1 Person' : `${count} People`}
-                    </button>
-                  );
-                })}
+              <div className="flex items-center justify-between gap-2 bg-white border border-[#0D47A1]/35 rounded-xl p-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPassengerCount((prev) => Math.max(1, prev - 1))}
+                  disabled={passengerCount <= 1}
+                  aria-label="Decrease number of riders"
+                  className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] disabled:bg-slate-100 disabled:text-slate-300 disabled:cursor-not-allowed flex items-center justify-center transition-all active:scale-95 shrink-0"
+                >
+                  <Minus className="w-4 h-4 stroke-[2.5]" />
+                </button>
+
+                <div className="flex-1 text-center min-w-0 px-2">
+                  <div className="text-sm font-black text-[#0D47A1] tabular-nums">
+                    {passengerCount === 1 ? '1 Person' : `${passengerCount} People`}
+                  </div>
+                  <div className="text-[11px] text-slate-500 font-medium tabular-nums">
+                    Up to {MAX_SHUTTLE_PASSENGERS} max
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPassengerCount((prev) => Math.min(MAX_SHUTTLE_PASSENGERS, prev + 1))}
+                  disabled={passengerCount >= MAX_SHUTTLE_PASSENGERS}
+                  aria-label="Increase number of riders"
+                  className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#0D47A1] hover:bg-[#1565C0] text-white disabled:bg-slate-100 disabled:text-slate-300 disabled:cursor-not-allowed flex items-center justify-center transition-all active:scale-95 shrink-0"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                </button>
               </div>
             </div>
 

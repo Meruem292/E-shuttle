@@ -29,8 +29,8 @@ import { checkLocationWithinStationArea, getShuttleStations } from './stationSer
 import { logActivity } from './activityLogService';
 import { addAppNotification } from './notificationService';
 
-export const MAX_SHUTTLE_PASSENGERS = 3;
-export const MAX_POOLED_BOOKINGS = 3;
+export const MAX_SHUTTLE_PASSENGERS = 6;
+export const MAX_POOLED_BOOKINGS = 6;
 
 // 1. Create new booking (with active booking and station proximity validation for pickup & drop-off)
 export async function createBooking(
@@ -256,8 +256,8 @@ export async function createBooking(
   return docRef.id;
 }
 
-// 2. ATOMIC TRANSACTION: Driver accepts booking (Supports Pooling up to 3 passengers across up to 3 bookings)
-// Guarantees two drivers NEVER get the same booking and shuttle capacity (3 seats / 3 bookings) is never exceeded
+// 2. ATOMIC TRANSACTION: Driver accepts booking (Supports Pooling up to 6 passengers across up to 6 bookings)
+// Guarantees two drivers NEVER get the same booking and shuttle capacity (6 seats / 6 bookings) is never exceeded
 export async function acceptBookingAtomic(
   bookingId: string,
   driver: DriverProfile
@@ -384,7 +384,7 @@ export async function acceptBookingAtomic(
       newOccupiedSeats >= MAX_SHUTTLE_PASSENGERS ||
       newActiveBookingIds.length >= MAX_POOLED_BOOKINGS;
 
-    // Keep driver ONLINE while seats remain available for pooling; mark BUSY when all 3 seats / 3 bookings are full
+    // Keep driver ONLINE while seats remain available for pooling; mark BUSY when all 6 seats / 6 bookings are full
     transaction.update(driverRef, {
       availability: isShuttleFull ? 'BUSY' : 'ONLINE',
       activeBookingId: newActiveBookingIds[0] || bookingId,
@@ -754,7 +754,7 @@ export function listenToDriverActiveBooking(
   });
 }
 
-// Listen to all concurrent pooled active bookings assigned to a driver (up to 3 bookings / 3 seats)
+// Listen to all concurrent pooled active bookings assigned to a driver (up to 6 bookings / 6 seats)
 export function listenToDriverActiveBookings(
   driverId: string,
   callback: (bookings: Booking[]) => void

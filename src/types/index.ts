@@ -114,7 +114,7 @@ export interface Booking {
   customerId: string;
   customerName: string;
   customerPhone?: string;
-  passengerCount?: number; // Number of riders in this booking request (1..3, default 1)
+  passengerCount?: number; // Number of riders in this booking request (1..6, default 1)
   driverId?: string | null;
   driverName?: string | null;
   driverPhone?: string | null;
@@ -141,7 +141,7 @@ export interface RideHistoryItem {
   bookingId: string;
   customerId: string;
   customerName?: string;
-  passengerCount?: number; // Number of passengers on this completed ride (1..3)
+  passengerCount?: number; // Number of passengers on this completed ride (1..6)
   driverId: string;
   driverName?: string;
   driverVehicleInfo?: string;
