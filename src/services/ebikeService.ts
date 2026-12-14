@@ -467,14 +467,15 @@ export async function processRfidTapEvent(
     driverUpdates.zoneName = ebike.zoneName;
   }
 
-  if (ebike.location) {
+  // Only seed driver location from shuttle hardware if driver has no phone GPS yet
+  if (ebike.location && !driver.currentLocation) {
     driverUpdates.currentLocation = ebike.location;
   }
 
   await updateDoc(doc(db, 'drivers', driverUid), driverUpdates);
 
-  // If driver has an active booking, sync location immediately to customer booking
-  if (driver.activeBookingId && ebike.location) {
+  // If driver has an active booking and no phone GPS yet, seed fallback location
+  if (driver.activeBookingId && !driver.currentLocation && ebike.location) {
     await updateDoc(doc(db, 'bookings', driver.activeBookingId), {
       driverLocation: ebike.location,
     });
@@ -624,7 +625,8 @@ export async function updateEBikeGpsLocation(
   latitude: number,
   longitude: number,
   speedKmH: number = 0,
-  address: string = 'Live GPS Position'
+  address: string = 'Live GPS Position',
+  source: 'hardware' | 'driver_phone' = 'hardware'
 ): Promise<void> {
   const cleanDeviceId = deviceId.trim().toUpperCase();
   const ebikeRef = doc(db, 'ebikes', cleanDeviceId);
@@ -640,7 +642,31 @@ export async function updateEBikeGpsLocation(
     longitude,
     address,
     updatedAt: nowIso,
+    speedKmh: speedKmH,
+    source,
   };
+
+  // If a driver is currently using live phone GPS on this shuttle, do not let hardware GPS clobber it
+  if (source === 'hardware' && ebike.currentDriverId) {
+    const driverRef = doc(db, 'drivers', ebike.currentDriverId);
+    const driverSnap = await getDoc(driverRef);
+    if (driverSnap.exists()) {
+      const driver = driverSnap.data() as DriverProfile;
+      const lastUpdatedMs = driver.currentLocation?.updatedAt
+        ? new Date(driver.currentLocation.updatedAt).getTime()
+        : 0;
+      const hasRecentPhoneGps =
+        driver.currentLocation?.source === 'driver_phone' &&
+        Date.now() - lastUpdatedMs < 120000;
+      if (hasRecentPhoneGps) {
+        await updateDoc(ebikeRef, {
+          lastSeen: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+    }
+  }
 
   // Update E-Bike document
   await updateDoc(ebikeRef, {

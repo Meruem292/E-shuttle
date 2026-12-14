@@ -41,6 +41,7 @@ import { listenToOperationalZones, checkLocationWithinZone, findNearestZone } fr
 import {
   createBooking,
   updateBookingStatus,
+  updateBookingCustomerLocation,
   listenToCustomerActiveBooking,
   listenToOnlineDrivers,
   MAX_SHUTTLE_PASSENGERS,
@@ -108,7 +109,24 @@ export const HomeMapBooking: React.FC = () => {
   const [isLocatingGps, setIsLocatingGps] = useState<boolean>(false);
   const [hasGpsAcquired, setHasGpsAcquired] = useState<boolean>(false);
   const [userLiveCoords, setUserLiveCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [customerLiveLocation, setCustomerLiveLocation] = useState<LocationPoint | null>(null);
   const hasGpsAcquiredRef = React.useRef<boolean>(false);
+  const stationsRef = React.useRef<ShuttleStation[]>(stations);
+  const activeBookingRef = React.useRef<Booking | null>(activeBooking);
+  const lastCustomerGpsWriteRef = React.useRef<{
+    time: number;
+    lat: number;
+    lng: number;
+    bookingId: string;
+  }>({ time: 0, lat: 0, lng: 0, bookingId: '' });
+
+  useEffect(() => {
+    stationsRef.current = stations;
+  }, [stations]);
+
+  useEffect(() => {
+    activeBookingRef.current = activeBooking;
+  }, [activeBooking]);
 
   // Chat Drawer State
   const [showChatDrawer, setShowChatDrawer] = useState<boolean>(false);
@@ -137,24 +155,40 @@ export const HomeMapBooking: React.FC = () => {
     setDetectedUserZone(null);
   }, [hasGpsAcquired, userLiveCoords, zones, stations]);
 
-  // Auto-acquire device GPS immediately upon opening the app
+  // Auto-acquire and continuously track rider phone GPS without tearing down watcher on booking updates
   useEffect(() => {
     if (!navigator.geolocation) return;
 
     setIsLocatingGps(true);
 
     const handleGpsSuccess = (position: GeolocationPosition) => {
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude, accuracy, heading, speed } = position.coords;
+      const speedKmh =
+        typeof speed === 'number' && !Number.isNaN(speed) && speed >= 0
+          ? parseFloat((speed * 3.6).toFixed(1))
+          : null;
+
       hasGpsAcquiredRef.current = true;
       setHasGpsAcquired(true);
       setUserLiveCoords({ latitude, longitude });
+      setCustomerLiveLocation({
+        latitude,
+        longitude,
+        address: 'Live Rider Phone GPS',
+        updatedAt: new Date().toISOString(),
+        heading: typeof heading === 'number' && !Number.isNaN(heading) && heading >= 0 ? heading : null,
+        speedKmh,
+        accuracy: typeof accuracy === 'number' && !Number.isNaN(accuracy) ? Math.round(accuracy) : null,
+        source: 'rider_phone',
+      });
       setIsLocatingGps(false);
 
       setPickup((prev) => {
-        // Don't overwrite if user actively customized or has active booking
-        if (activeBooking) return prev;
+        // Don't overwrite if user has an active booking
+        if (activeBookingRef.current) return prev;
 
-        const check = checkLocationWithinStationArea(latitude, longitude, stations, 'pickup');
+        const curStations = stationsRef.current;
+        const check = checkLocationWithinStationArea(latitude, longitude, curStations, 'pickup');
         let addr = `Current Location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
 
         if (check.isWithinRadius && check.nearestStation) {
@@ -176,28 +210,76 @@ export const HomeMapBooking: React.FC = () => {
       setIsLocatingGps(false);
       setHasGpsAcquired(false);
       setUserLiveCoords(null);
+      setCustomerLiveLocation(null);
       hasGpsAcquiredRef.current = false;
       setDetectedUserZone(null);
     };
 
-    // 1. Initial high-accuracy location lookup
     navigator.geolocation.getCurrentPosition(handleGpsSuccess, handleGpsError, {
       enableHighAccuracy: true,
       timeout: 10000,
-      maximumAge: 0,
+      maximumAge: 1000,
     });
 
-    // 2. Continuous watch position to keep live GPS updated as user moves
     const watchId = navigator.geolocation.watchPosition(handleGpsSuccess, handleGpsError, {
       enableHighAccuracy: true,
       timeout: 15000,
-      maximumAge: 3000,
+      maximumAge: 1500,
     });
 
     return () => {
       navigator.geolocation.clearWatch(watchId);
     };
-  }, [stations, activeBooking]);
+  }, []);
+
+  // Sync live rider phone GPS to active booking so the driver sees the rider's live dot in real time
+  useEffect(() => {
+    const bookingId = activeBooking?.id;
+    const status = activeBooking?.status;
+    if (
+      !bookingId ||
+      !customerLiveLocation ||
+      status === 'COMPLETED' ||
+      status === 'CANCELLED' ||
+      status === 'EXPIRED'
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    const last = lastCustomerGpsWriteRef.current;
+    const isNewBooking = last.bookingId !== bookingId;
+    const elapsedMs = now - last.time;
+    const movedMeters =
+      !isNewBooking && last.time > 0
+        ? calculateDistanceMeters(
+            last.lat,
+            last.lng,
+            customerLiveLocation.latitude,
+            customerLiveLocation.longitude
+          )
+        : 999;
+
+    if (!isNewBooking && elapsedMs < 4000 && movedMeters < 10) {
+      return;
+    }
+
+    lastCustomerGpsWriteRef.current = {
+      time: now,
+      lat: customerLiveLocation.latitude,
+      lng: customerLiveLocation.longitude,
+      bookingId,
+    };
+
+    updateBookingCustomerLocation(bookingId, customerLiveLocation).catch((err) => {
+      console.warn('Failed to sync live rider phone GPS:', err);
+    });
+  }, [
+    activeBooking?.id,
+    activeBooking?.status,
+    customerLiveLocation?.latitude,
+    customerLiveLocation?.longitude,
+  ]);
 
   // Native Back Button Handlers
 
@@ -992,6 +1074,7 @@ export const HomeMapBooking: React.FC = () => {
           pickup={pickup}
           destination={destination}
           driverLocation={activeBooking?.driverLocation || null}
+          customerLiveLocation={customerLiveLocation}
           nearbyDrivers={activeBooking ? [] : displayOnlineDrivers}
           stations={displayStationsOnMap}
           onStationTag={handleDirectStationTag}

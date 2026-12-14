@@ -19,6 +19,10 @@ export interface LocationPoint {
   longitude: number;
   address: string;
   updatedAt?: string | number;
+  heading?: number | null;
+  speedKmh?: number | null;
+  accuracy?: number | null;
+  source?: 'driver_phone' | 'rider_phone' | 'hardware' | 'station' | 'manual';
 }
 
 export const SECURITY_QUESTIONS = [
@@ -75,8 +79,8 @@ export interface DriverProfile {
   disconnectNotice?: string | null; // Alert message when driver is automatically logged out/disconnected by a new RFID tap
   currentLocation?: LocationPoint;
   activeBookingId?: string | null;
-  activeBookingIds?: string[]; // Up to 3 concurrent pooled booking IDs
-  activePassengerCount?: number; // Current total occupied seats (0..3)
+  activeBookingIds?: string[]; // Up to 6 concurrent pooled booking IDs
+  activePassengerCount?: number; // Current total occupied seats (0..6)
   fcmToken?: string | null; // Firebase Cloud Messaging / Web Push token for background booking alerts
   pushEnabled?: boolean; // Whether driver device is subscribed to FCM / Web Push notifications
   lastPushRegisteredAt?: number | null;
@@ -120,6 +124,7 @@ export interface Booking {
   driverPhone?: string | null;
   driverVehicleInfo?: string | null;
   driverLocation?: LocationPoint | null;
+  customerLocation?: LocationPoint | null;
   status: BookingStatus;
   pickup: LocationPoint;
   destination: LocationPoint;

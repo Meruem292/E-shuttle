@@ -534,22 +534,44 @@ export async function updateMultipleBookingsStatus(
   }
 }
 
-// 4. Update live driver location (mirrors across all active pooled bookings)
+// 4. Update live driver phone location (mirrors across driver profile, active pooled bookings, and paired shuttle)
 export async function updateDriverLocation(
   driverId: string,
   location: LocationPoint,
-  activeBookingIdOrIds?: string | string[] | null
+  activeBookingIdOrIds?: string | string[] | null,
+  activeEbikeId?: string | null
 ): Promise<void> {
   const driverRef = doc(db, 'drivers', driverId);
-  const updatedLocation = {
-    ...location,
+  const updatedLocation: LocationPoint = {
+    latitude: location.latitude,
+    longitude: location.longitude,
+    address: location.address || 'Live Driver Phone GPS',
     updatedAt: new Date().toISOString(),
+    heading: typeof location.heading === 'number' && !Number.isNaN(location.heading) ? location.heading : null,
+    speedKmh: typeof location.speedKmh === 'number' && !Number.isNaN(location.speedKmh) ? location.speedKmh : null,
+    accuracy: typeof location.accuracy === 'number' && !Number.isNaN(location.accuracy) ? Math.round(location.accuracy) : null,
+    source: location.source || 'driver_phone',
   };
 
-  await updateDoc(driverRef, {
-    currentLocation: updatedLocation,
-    updatedAt: serverTimestamp(),
-  });
+  const writes: Promise<any>[] = [
+    updateDoc(driverRef, {
+      currentLocation: updatedLocation,
+      updatedAt: serverTimestamp(),
+    }),
+  ];
+
+  // Mirror driver phone GPS to paired shuttle so Admin Live Map stays in sync without relying on hardware GPS
+  if (activeEbikeId) {
+    const cleanBikeId = activeEbikeId.trim().toUpperCase();
+    writes.push(
+      updateDoc(doc(db, 'ebikes', cleanBikeId), {
+        location: updatedLocation,
+        speedKmH: updatedLocation.speedKmh ?? 0,
+        lastSeen: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch(() => {})
+    );
+  }
 
   // Mirror current location to all active pooled bookings for real-time tracking
   const ids = Array.isArray(activeBookingIdOrIds)
@@ -561,10 +583,37 @@ export async function updateDriverLocation(
   for (const bId of ids) {
     if (!bId) continue;
     const bookingRef = doc(db, 'bookings', bId);
-    await updateDoc(bookingRef, {
-      driverLocation: updatedLocation,
-    }).catch(() => {});
+    writes.push(
+      updateDoc(bookingRef, {
+        driverLocation: updatedLocation,
+      }).catch(() => {})
+    );
   }
+
+  await Promise.all(writes);
+}
+
+// 4b. Update live rider phone GPS on an active booking so the driver can see where the rider actually is
+export async function updateBookingCustomerLocation(
+  bookingId: string,
+  location: LocationPoint
+): Promise<void> {
+  if (!bookingId) return;
+  const bookingRef = doc(db, 'bookings', bookingId);
+  const updatedLocation: LocationPoint = {
+    latitude: location.latitude,
+    longitude: location.longitude,
+    address: location.address || 'Live Rider Phone GPS',
+    updatedAt: new Date().toISOString(),
+    heading: typeof location.heading === 'number' && !Number.isNaN(location.heading) ? location.heading : null,
+    speedKmh: typeof location.speedKmh === 'number' && !Number.isNaN(location.speedKmh) ? location.speedKmh : null,
+    accuracy: typeof location.accuracy === 'number' && !Number.isNaN(location.accuracy) ? Math.round(location.accuracy) : null,
+    source: 'rider_phone',
+  };
+
+  await updateDoc(bookingRef, {
+    customerLocation: updatedLocation,
+  });
 }
 
 // 5. Submit Customer Rating

@@ -28,7 +28,8 @@ import {
   MAX_SHUTTLE_PASSENGERS,
   MAX_POOLED_BOOKINGS,
 } from '../../services/bookingService';
-import { updateEBikeGpsLocation, unbindDriverFromEbike } from '../../services/ebikeService';
+import { unbindDriverFromEbike } from '../../services/ebikeService';
+import { calculateBearingDegrees } from '../../services/routingService';
 import { calculateDistanceMeters } from '../../services/stationService';
 import { doc, updateDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase/config';
@@ -75,8 +76,14 @@ export const DriverHome: React.FC = () => {
     Boolean(getSubscribedDriverPushInfo()?.fcmToken)
   );
   const [driverNotification, setDriverNotification] = useState<PickupNotificationData | null>(null);
+  const [driverLiveLocation, setDriverLiveLocation] = useState<LocationPoint | null>(
+    driverProfile?.currentLocation || null
+  );
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsRetryTick, setGpsRetryTick] = useState<number>(0);
   const prevRequestCountRef = React.useRef<number>(0);
   const driverAlerted300mRef = React.useRef<string | null>(null);
+  const prevDriverGpsRef = React.useRef<{ lat: number; lng: number; heading: number | null } | null>(null);
 
   // Compute Pooling & Seat Capacity
   const occupiedSeats = activeRides.reduce((sum, b) => sum + Math.max(1, Number(b.passengerCount || 1)), 0);
@@ -348,13 +355,56 @@ export const DriverHome: React.FC = () => {
     canPoolMore,
   ]);
 
-  // 3. Throttled periodic driver / e-shuttle location update & automatic device GPS watch
-  // Throttled to write at most once every 10 seconds (or >15m movement) so Firestore transactions never collide with GPS writes
+  // 3. Real-time driver phone GPS navigation stream (instant local UI + throttled Firestore sync)
   useEffect(() => {
-    if (!navigator.geolocation || !currentUser?.uid || availability === 'OFFLINE') return;
+    if (!navigator.geolocation || !currentUser?.uid) return;
 
     const handleDriverGpsSuccess = async (position: GeolocationPosition) => {
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude, heading, speed, accuracy } = position.coords;
+      const speedKmh =
+        typeof speed === 'number' && !Number.isNaN(speed) && speed >= 0
+          ? parseFloat((speed * 3.6).toFixed(1))
+          : null;
+
+      // Resolve reliable heading from phone GPS course or movement bearing
+      let resolvedHeading: number | null =
+        typeof heading === 'number' && !Number.isNaN(heading) && heading >= 0 && (speedKmh ?? 0) >= 3
+          ? heading
+          : prevDriverGpsRef.current?.heading ?? null;
+
+      if (prevDriverGpsRef.current) {
+        const stepMeters = calculateDistanceMeters(
+          prevDriverGpsRef.current.lat,
+          prevDriverGpsRef.current.lng,
+          latitude,
+          longitude
+        );
+        if (stepMeters >= 2.5 && (resolvedHeading === null || (speedKmh ?? 0) < 3)) {
+          resolvedHeading = calculateBearingDegrees(
+            prevDriverGpsRef.current.lat,
+            prevDriverGpsRef.current.lng,
+            latitude,
+            longitude
+          );
+        }
+      }
+      prevDriverGpsRef.current = { lat: latitude, lng: longitude, heading: resolvedHeading };
+
+      const livePoint: LocationPoint = {
+        latitude,
+        longitude,
+        address: 'Live Driver Phone GPS',
+        updatedAt: new Date().toISOString(),
+        heading: resolvedHeading,
+        speedKmh,
+        accuracy: typeof accuracy === 'number' && !Number.isNaN(accuracy) ? Math.round(accuracy) : null,
+        source: 'driver_phone',
+      };
+
+      // Update local map immediately for zero-lag Google Maps-style movement
+      setDriverLiveLocation(livePoint);
+      setGpsError(null);
+
       const curProfile = driverProfileRef.current;
       const curRide = activeRideRef.current;
       const curRides = activeRidesRef.current;
@@ -404,7 +454,12 @@ export const DriverHome: React.FC = () => {
         }
       }
 
-      // Throttle Firestore GPS writes to at most once every 10 seconds and only if moved >= 12 meters
+      // Only sync to Firestore while driver is on duty or carrying riders
+      if (availability === 'OFFLINE' && curRides.length === 0) {
+        return;
+      }
+
+      // Smart-throttle Firestore GPS writes (~3s or >= 8m moved) for smooth rider/admin live view
       const now = Date.now();
       const elapsedMs = now - lastGpsWriteRef.current.time;
       const movedMeters =
@@ -417,7 +472,7 @@ export const DriverHome: React.FC = () => {
             )
           : 999;
 
-      if (elapsedMs < 10000 && movedMeters < 15) {
+      if (elapsedMs < 3000 && movedMeters < 8) {
         return;
       }
 
@@ -425,31 +480,45 @@ export const DriverHome: React.FC = () => {
 
       if (curProfile) {
         try {
-          if (curProfile.activeEbikeId) {
-            await updateEBikeGpsLocation(curProfile.activeEbikeId, latitude, longitude, 22);
-          } else {
-            const updatedPoint: LocationPoint = {
-              latitude,
-              longitude,
-              address: curProfile.currentLocation?.address || 'Live Driver GPS Location',
-            };
-            const activeIds = curRides.map((r) => r.id!).filter(Boolean);
-            await updateDriverLocation(currentUser.uid, updatedPoint, activeIds);
-          }
+          const activeIds = curRides.map((r) => r.id!).filter(Boolean);
+          await updateDriverLocation(
+            currentUser.uid,
+            livePoint,
+            activeIds,
+            curProfile.activeEbikeId
+          );
         } catch (err) {
-          console.error('Error updating driver live GPS:', err);
+          console.error('Error syncing driver phone GPS:', err);
         }
       }
     };
 
-    const watchId = navigator.geolocation.watchPosition(handleDriverGpsSuccess, () => {}, {
+    const handleDriverGpsError = (err: GeolocationPositionError) => {
+      if (err.code === err.PERMISSION_DENIED) {
+        setGpsError('Phone GPS is blocked. Please allow location access for live turn-by-turn navigation.');
+      } else {
+        setGpsError('Waiting for phone GPS signal. Make sure Location is turned on.');
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(handleDriverGpsSuccess, handleDriverGpsError, {
       enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 8000,
+      timeout: 12000,
+      maximumAge: 2000,
     });
 
+    const watchId = navigator.geolocation.watchPosition(
+      handleDriverGpsSuccess,
+      handleDriverGpsError,
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 1000,
+      }
+    );
+
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [currentUser?.uid, availability]);
+  }, [currentUser?.uid, availability, gpsRetryTick]);
 
   // Toggle Online/Offline State
   const handleToggleOnline = async () => {
@@ -517,7 +586,10 @@ export const DriverHome: React.FC = () => {
     setActionError(null);
 
     try {
-      await acceptBookingAtomic(booking.id, driverProfile);
+      const driverWithLiveGps = driverLiveLocation
+        ? { ...driverProfile, currentLocation: driverLiveLocation }
+        : driverProfile;
+      await acceptBookingAtomic(booking.id, driverWithLiveGps);
       const newOccupied = occupiedSeats + reqPax;
       const newBookingsCount = activeRides.length + 1;
       if (newOccupied >= MAX_SHUTTLE_PASSENGERS || newBookingsCount >= MAX_POOLED_BOOKINGS) {
@@ -883,15 +955,32 @@ export const DriverHome: React.FC = () => {
         <MapView
           pickup={activeRide?.pickup || null}
           destination={activeRide?.destination || null}
-          driverLocation={driverProfile?.currentLocation || null}
+          driverLocation={driverLiveLocation || driverProfile?.currentLocation || null}
+          customerLiveLocation={activeRide?.customerLocation || null}
           rideStatus={activeRide?.status}
           showNavigationBanner={!!activeRide}
+          navigationMode={true}
           className="w-full h-full"
         />
       </div>
 
       {/* DRIVER BOTTOM CONTROL SHEET */}
       <div className="absolute bottom-20 left-0 right-0 z-20 max-w-md mx-auto px-4 pb-2">
+        {gpsError && (
+          <div className="mb-2 bg-amber-50 border-2 border-amber-400 text-amber-950 text-xs p-3 rounded-2xl shadow-lg flex items-center justify-between gap-2">
+            <span className="font-bold leading-snug">{gpsError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setGpsError(null);
+                setGpsRetryTick((n) => n + 1);
+              }}
+              className="min-h-[36px] bg-[#0D47A1] hover:bg-[#1565C0] text-white font-bold text-xs px-3 py-1.5 rounded-xl shrink-0 whitespace-nowrap cursor-pointer"
+            >
+              Retry GPS
+            </button>
+          </div>
+        )}
         {driverProfile?.disconnectNotice && (
           <div className="mb-2 bg-amber-50 border-2 border-amber-400 text-amber-900 text-xs p-3.5 rounded-2xl shadow-xl flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">

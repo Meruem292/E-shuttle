@@ -197,17 +197,29 @@ export const AdminEBikeMap: React.FC<AdminEBikeMapProps> = ({
     const boundsPoints: [number, number][] = [];
 
     filteredEbikes.forEach((bike) => {
-      // Get location or default coords
-      const lat = bike.location?.latitude || 14.5995;
-      const lng = bike.location?.longitude || 120.9842;
-
-      boundsPoints.push([lat, lng]);
-
-      // Determine Driver info
+      // Determine Driver info first so active shuttles prioritize live driver phone GPS
       const assignedDriver = drivers.find(
         (d) => d.uid === bike.currentDriverId || d.activeEbikeId === bike.deviceId
       );
       const driverName = assignedDriver?.fullName || bike.currentDriverName || 'Unassigned';
+
+      const liveLoc = assignedDriver?.currentLocation?.latitude
+        ? assignedDriver.currentLocation
+        : bike.location;
+      const lat = liveLoc?.latitude || 14.5995;
+      const lng = liveLoc?.longitude || 120.9842;
+      const isPhoneGps =
+        assignedDriver?.currentLocation?.source === 'driver_phone' ||
+        bike.location?.source === 'driver_phone' ||
+        Boolean(assignedDriver?.currentLocation?.latitude);
+      const liveSpeedKmH =
+        typeof liveLoc?.speedKmh === 'number'
+          ? liveLoc.speedKmh
+          : typeof bike.speedKmH === 'number'
+          ? bike.speedKmH
+          : 0;
+
+      boundsPoints.push([lat, lng]);
 
       // Custom DivIcon based on status
       let iconHtml = '';
@@ -252,8 +264,8 @@ export const AdminEBikeMap: React.FC<AdminEBikeMapProps> = ({
 
       // Format Last Ping time
       let lastPingStr = 'Active';
-      if (bike.location?.updatedAt) {
-        lastPingStr = new Date(bike.location.updatedAt).toLocaleTimeString([], {
+      if (liveLoc?.updatedAt) {
+        lastPingStr = new Date(liveLoc.updatedAt).toLocaleTimeString([], {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
@@ -278,8 +290,9 @@ export const AdminEBikeMap: React.FC<AdminEBikeMapProps> = ({
               bike.currentDriverId ? 'text-[#2196F3]' : 'text-slate-600'
             }">${bike.currentDriverId ? 'IN USE' : bike.status}</span></p>
             <p><b>Active Driver:</b> ${driverName}</p>
+            <p><b>GPS Source:</b> <span class="font-bold text-[#0F766E]">${isPhoneGps ? 'Driver Phone GPS' : 'Shuttle Standby'}</span></p>
             <p><b>Operating Zone:</b> <span class="text-[#0D47A1] font-bold">${getBikeZoneName(bike)}</span></p>
-            <p><b>Live Speed:</b> ${bike.speedKmH ? bike.speedKmH.toFixed(1) : '0.0'} km/h</p>
+            <p><b>Live Speed:</b> ${liveSpeedKmH.toFixed(1)} km/h</p>
             <p><b>Last RFID Tag:</b> <code class="font-mono bg-[#E3F2FD] text-[#0D47A1] px-1 py-0.5 rounded">${
               bike.lastRfidCardUid || 'None'
             }</code></p>
