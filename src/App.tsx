@@ -28,6 +28,7 @@ import {
   playPickupChime,
   triggerHapticVibrate,
   sendNativePickupNotification,
+  claimAlertKeyOnce,
 } from './services/notificationService';
 
 const MainAppContent: React.FC = () => {
@@ -72,6 +73,15 @@ const MainAppContent: React.FC = () => {
       const item = customEvent.detail?.item;
       if (!item) return;
 
+      const notifTag =
+        (typeof item.meta?.dedupeKey === 'string' && item.meta.dedupeKey) ||
+        (item.meta?.bookingId ? `${item.type}_${item.meta.bookingId}` : item.id);
+
+      // Fire chime, toast, and OS notification at most once per unique notification/event
+      if (!claimAlertKeyOnce(`ui_alert:${notifTag}`)) {
+        return;
+      }
+
       // Play synthetic audio chime + haptic vibration + native browser notification + pop-up toast banner
       if (item.type === 'account' && item.meta?.accountStatus === 'APPROVED') {
         playPickupChime('driver_arrived');
@@ -93,6 +103,12 @@ const MainAppContent: React.FC = () => {
 
       sendNativePickupNotification(item.title, {
         body: item.message,
+        tag: notifTag,
+        data: {
+          url: '/',
+          bookingId: item.meta?.bookingId,
+          notificationId: item.id,
+        },
       });
     };
 

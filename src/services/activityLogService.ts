@@ -329,7 +329,7 @@ export async function clearAllActivityLogs(): Promise<void> {
   // Record a log that logs were cleared
   await logActivity({
     action: 'DELETE',
-    actionLabel: 'Audit Logs Purged',
+    actionLabel: 'Audit Logs Deleted',
     entityType: 'SETTINGS',
     summary: 'Administrator cleared historical audit and activity logs cache',
     severity: 'warning',

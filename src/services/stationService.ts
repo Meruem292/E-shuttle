@@ -63,30 +63,17 @@ export function checkLocationWithinStationArea(
   nearestStation: ShuttleStation | null;
   distanceMeters: number;
 } {
-  const activeStations = stations.filter((s) => {
-    if (s.isActive === false) return false;
-    if (pointType === 'pickup') {
-      return s.allowPickup !== false && s.allowedType !== 'dropoff_only';
-    }
-    if (pointType === 'dropoff') {
-      return s.allowDropoff !== false && s.allowedType !== 'pickup_only';
-    }
-    return true;
-  });
+  const activeStations = stations.filter((s) => s.isActive !== false);
 
   if (activeStations.length === 0) {
-    // If no stations match the filtered role, fall back to any active station or allow if system has no stations
-    const fallbackActive = stations.filter((s) => s.isActive !== false);
-    if (fallbackActive.length === 0) {
-      return {
-        isWithinRadius: true,
-        nearestStation: null,
-        distanceMeters: 0,
-      };
-    }
+    return {
+      isWithinRadius: true,
+      nearestStation: null,
+      distanceMeters: 0,
+    };
   }
 
-  const poolToSearch = activeStations.length > 0 ? activeStations : stations.filter((s) => s.isActive !== false);
+  const poolToSearch = activeStations;
 
   let nearestStation: ShuttleStation | null = null;
   let minDistance = Infinity;
@@ -272,9 +259,9 @@ export async function addShuttleStation(
     zoneName: resolvedZoneName || undefined,
     radiusMeters: station.radiusMeters || DEFAULT_STATION_RADIUS_METERS,
     isActive: station.isActive ?? true,
-    allowedType: station.allowedType || 'both',
-    allowPickup: station.allowPickup !== undefined ? station.allowPickup : (station.allowedType !== 'dropoff_only'),
-    allowDropoff: station.allowDropoff !== undefined ? station.allowDropoff : (station.allowedType !== 'pickup_only'),
+    allowedType: 'both' as const,
+    allowPickup: true,
+    allowDropoff: true,
   };
 
   let assignedId = `station-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
@@ -309,7 +296,7 @@ export async function addShuttleStation(
     entityType: 'STATION',
     entityId: assignedId,
     entityName: newStationData.name,
-    summary: `Created designated shuttle station "${newStationData.name}" (${newStationData.allowedType}) with ${newStationData.radiusMeters}m geofence`,
+    summary: `Created designated shuttle station "${newStationData.name}" with ${newStationData.radiusMeters}m geofence`,
     details: {
       summary: `Designated shuttle station added at coordinates [${newStationData.latitude}, ${newStationData.longitude}] in zone ${resolvedZoneName || 'General'}`,
       after: newStationData,

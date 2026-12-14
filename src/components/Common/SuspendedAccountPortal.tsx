@@ -140,12 +140,24 @@ export const SuspendedAccountPortal: React.FC<SuspendedAccountPortalProps> = ({ 
         </div>
 
         {/* Suspension Details */}
-        <div className="bg-rose-950/40 border border-rose-500/30 rounded-2xl p-4 space-y-2.5 text-xs text-rose-200">
+        <div className="bg-rose-950/40 border border-rose-500/30 rounded-2xl p-4 space-y-3 text-xs text-rose-200">
           <div className="flex flex-wrap items-center gap-1.5 font-bold text-rose-300">
             <Clock className="w-4 h-4 text-rose-400 shrink-0" />
             <span>Suspension Expiry:</span>
             <span className="font-mono font-black text-white">{expiryDateFormatted}</span>
           </div>
+
+          <div className="bg-rose-950/70 border border-rose-500/40 rounded-xl p-3 space-y-1">
+            <div className="text-[10px] font-black uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>Reason for Suspension</span>
+            </div>
+            <p className="text-xs font-bold text-white leading-relaxed break-words">
+              {profile?.suspensionReason?.trim() ||
+                'Account privileges were suspended following an administrative policy or safety review. You may contact Admin Support below for specific case details.'}
+            </p>
+          </div>
+
           <p className="text-[11px] text-slate-300 leading-relaxed">
             Your account operating privileges (booking rides or receiving dispatches) are temporarily restricted. You may submit a formal appeal or communicate directly with platform administrators via secure investigation chat below.
           </p>

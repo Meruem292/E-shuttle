@@ -68,6 +68,8 @@ export interface IncidentTicket {
   vehicleInfo?: string;
   ebikeId?: string;
   rideId?: string;
+  reportedDriverId?: string;
+  reportedDriverName?: string;
   tripSnapshot?: TripSnapshotInfo;
   status: TicketStatus;
   adminNotes?: string;
@@ -78,6 +80,37 @@ export interface IncidentTicket {
   updatedAt: any;
   resolvedAt?: any;
   dismissedAt?: any;
+}
+
+/**
+ * Resolves the reported party (driver or passenger) for disciplinary action
+ * such as warnings or suspension. Never defaults to the reporter.
+ */
+export function resolveReportedTarget(
+  ticket: IncidentTicket
+): { id: string; name: string; role: 'driver' | 'customer' } | null {
+  if (ticket.reportedDriverId) {
+    return {
+      id: ticket.reportedDriverId,
+      name: ticket.reportedDriverName || ticket.tripSnapshot?.driverName || 'Reported Driver',
+      role: 'driver',
+    };
+  }
+  if (ticket.reporterRole !== 'driver' && ticket.tripSnapshot?.driverId) {
+    return {
+      id: ticket.tripSnapshot.driverId,
+      name: ticket.tripSnapshot.driverName || 'Reported Driver',
+      role: 'driver',
+    };
+  }
+  if (ticket.reporterRole === 'driver' && ticket.tripSnapshot?.customerId) {
+    return {
+      id: ticket.tripSnapshot.customerId,
+      name: ticket.tripSnapshot.customerName || 'Reported User',
+      role: 'customer',
+    };
+  }
+  return null;
 }
 
 export function openSupportTicketsModal(ticketId?: string) {
@@ -185,6 +218,8 @@ export async function createIncidentTicket(params: {
   vehicleInfo?: string;
   ebikeId?: string;
   rideId?: string;
+  reportedDriverId?: string;
+  reportedDriverName?: string;
   tripSnapshot?: TripSnapshotInfo;
 }): Promise<IncidentTicket> {
   const ticketNum = `INC-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -204,6 +239,8 @@ export async function createIncidentTicket(params: {
     vehicleInfo: params.vehicleInfo?.trim() || undefined,
     ebikeId: params.ebikeId || undefined,
     rideId: params.rideId || undefined,
+    reportedDriverId: params.reportedDriverId || params.tripSnapshot?.driverId || undefined,
+    reportedDriverName: params.reportedDriverName || params.tripSnapshot?.driverName || undefined,
     tripSnapshot: params.tripSnapshot || undefined,
     status: 'open',
     createdAt: nowIso,

@@ -50,12 +50,10 @@ import { useBackHandler } from '../../contexts/NativeBackContext';
 import { useAppLogo, markLogoUrlAsFailed, officialLogoFallback } from '../../services/logoService';
 import { sanitizeVehicleInfo } from '../../utils/sanitizeVehicle';
 import {
-  playPickupChime,
-  triggerHapticVibrate,
-  sendNativePickupNotification,
   speakPickupAnnouncement,
   requestNotificationPermission,
   addAppNotification,
+  claimAlertKeyOnce,
 } from '../../services/notificationService';
 import {
   PickupNotificationBanner,
@@ -174,7 +172,7 @@ export const HomeMapBooking: React.FC = () => {
       setCustomerLiveLocation({
         latitude,
         longitude,
-        address: 'Live Rider Phone GPS',
+        address: 'Live User Phone GPS',
         updatedAt: new Date().toISOString(),
         heading: typeof heading === 'number' && !Number.isNaN(heading) && heading >= 0 ? heading : null,
         speedKmh,
@@ -555,20 +553,22 @@ export const HomeMapBooking: React.FC = () => {
         const prevStatus = lastBookingStatusRef.current;
         lastBookingStatusRef.current = booking.status;
 
-        // Trigger pickup notification when driver accepts, approaches, or arrives
-        if (prevStatus && prevStatus !== booking.status) {
-          if (booking.status === 'DRIVER_ASSIGNED') {
-            playPickupChime('driver_assigned');
-            triggerHapticVibrate([150, 80, 150]);
+        // Trigger pickup notification once per booking status transition
+        if (prevStatus && prevStatus !== booking.status && booking.id) {
+          if (
+            booking.status === 'DRIVER_ASSIGNED' &&
+            claimAlertKeyOnce(`rider_status:${booking.id}:DRIVER_ASSIGNED`)
+          ) {
             speakPickupAnnouncement(`E-Shuttle ride confirmed. Driver ${booking.driverName || ''} is on the way to ${booking.pickup.address}.`);
-            sendNativePickupNotification('E-Shuttle Assigned!', {
-              body: `Driver ${booking.driverName || 'E-Shuttle'} is heading to your pickup at ${booking.pickup.address}`,
-            });
             addAppNotification({
               title: 'Shuttle Assigned & On The Way',
               message: `Driver ${booking.driverName || 'E-Shuttle'} is heading to your pickup at ${booking.pickup.address}`,
               type: 'pickup',
-              meta: { bookingId: booking.id, driverName: booking.driverName },
+              meta: {
+                bookingId: booking.id,
+                driverName: booking.driverName,
+                dedupeKey: `rider_assigned_${booking.id}`,
+              },
             }, currentUser?.uid);
             setPickupNotification({
               id: String(Date.now()),
@@ -578,18 +578,19 @@ export const HomeMapBooking: React.FC = () => {
               driverName: booking.driverName || undefined,
               driverPhone: booking.driverPhone || undefined,
             });
-          } else if (booking.status === 'DRIVER_ARRIVING') {
-            playPickupChime('driver_approaching');
-            triggerHapticVibrate([150, 100, 150]);
+          } else if (
+            booking.status === 'DRIVER_ARRIVING' &&
+            claimAlertKeyOnce(`rider_status:${booking.id}:DRIVER_ARRIVING`)
+          ) {
             speakPickupAnnouncement(`Your shuttle is approaching your pickup at ${booking.pickup.address}.`);
-            sendNativePickupNotification('E-Shuttle Arriving Soon!', {
-              body: `Your shuttle is approaching your pickup at ${booking.pickup.address}`,
-            });
             addAppNotification({
               title: 'Shuttle Arriving in ~2 Minutes',
               message: `Please head to the pickup point at ${booking.pickup.address}`,
               type: 'pickup',
-              meta: { bookingId: booking.id },
+              meta: {
+                bookingId: booking.id,
+                dedupeKey: `rider_arriving_${booking.id}`,
+              },
             }, currentUser?.uid);
             setPickupNotification({
               id: String(Date.now()),
@@ -599,18 +600,19 @@ export const HomeMapBooking: React.FC = () => {
               driverName: booking.driverName || undefined,
               driverPhone: booking.driverPhone || undefined,
             });
-          } else if (booking.status === 'DRIVER_ARRIVED') {
-            playPickupChime('driver_arrived');
-            triggerHapticVibrate([250, 100, 250, 100, 250]);
+          } else if (
+            booking.status === 'DRIVER_ARRIVED' &&
+            claimAlertKeyOnce(`rider_status:${booking.id}:DRIVER_ARRIVED`)
+          ) {
             speakPickupAnnouncement(`Your E-Shuttle has arrived at ${booking.pickup.address}. Please proceed to board.`);
-            sendNativePickupNotification('Your E-Shuttle Has Arrived!', {
-              body: `Your driver is waiting at ${booking.pickup.address}. Please proceed to board.`,
-            });
             addAppNotification({
               title: 'Your E-Shuttle Has Arrived!',
               message: `Driver is waiting at ${booking.pickup.address}. Vehicle: ${sanitizeVehicleInfo(booking.driverVehicleInfo)}.`,
               type: 'pickup',
-              meta: { bookingId: booking.id },
+              meta: {
+                bookingId: booking.id,
+                dedupeKey: `rider_arrived_${booking.id}`,
+              },
             }, currentUser?.uid);
             setPickupNotification({
               id: String(Date.now()),
@@ -623,8 +625,9 @@ export const HomeMapBooking: React.FC = () => {
           }
         }
 
-        // 300-METER PROXIMITY TRIGGER: Proximity alert when driver approaches within 300m
+        // 300-METER PROXIMITY TRIGGER: Proximity alert once when driver approaches within 300m
         if (
+          booking.id &&
           (booking.status === 'DRIVER_ASSIGNED' || booking.status === 'DRIVER_ARRIVING') &&
           booking.driverLocation?.latitude &&
           booking.driverLocation?.longitude &&
@@ -638,19 +641,22 @@ export const HomeMapBooking: React.FC = () => {
             booking.pickup.longitude
           );
 
-          if (distToPickupMeters <= 300 && alerted300mBookingIdRef.current !== booking.id) {
+          if (
+            distToPickupMeters <= 300 &&
+            alerted300mBookingIdRef.current !== booking.id &&
+            claimAlertKeyOnce(`rider_300m:${booking.id}`)
+          ) {
             alerted300mBookingIdRef.current = booking.id;
-            playPickupChime('driver_approaching');
-            triggerHapticVibrate([200, 100, 200]);
             speakPickupAnnouncement(`Your E-Shuttle is within 300 meters. Please prepare to board at ${booking.pickup.address}.`);
-            sendNativePickupNotification('E-Shuttle is 300m Away!', {
-              body: `Driver ${booking.driverName || 'E-Shuttle'} is approximately ${Math.round(distToPickupMeters)}m from your pickup at ${booking.pickup.address}.`,
-            });
             addAppNotification({
               title: `Shuttle Nearby (~${Math.round(distToPickupMeters)}m)!`,
               message: `Driver ${booking.driverName || 'E-Shuttle'} is within 300m of ${booking.pickup.address}. Please proceed to the boarding area.`,
               type: 'proximity',
-              meta: { bookingId: booking.id, distance: Math.round(distToPickupMeters) },
+              meta: {
+                bookingId: booking.id,
+                distance: Math.round(distToPickupMeters),
+                dedupeKey: `rider_300m_${booking.id}`,
+              },
             }, currentUser?.uid);
             setPickupNotification({
               id: String(Date.now()),
@@ -931,9 +937,7 @@ export const HomeMapBooking: React.FC = () => {
   };
 
   const filteredDestinationStations = useMemo(() => {
-    let allowed = activeStations.filter(
-      (s) => s.allowedType !== 'pickup_only' && s.allowDropoff !== false
-    );
+    let allowed = activeStations;
 
     // Filter strictly by effective zone if selected or auto-detected
     if (activeZoneObj) {
@@ -954,9 +958,7 @@ export const HomeMapBooking: React.FC = () => {
   }, [activeStations, destinationSearch, activeZoneObj, effectiveZoneId, zones]);
 
   const filteredPickupStations = useMemo(() => {
-    let allowed = activeStations.filter(
-      (s) => s.allowedType !== 'dropoff_only' && s.allowPickup !== false
-    );
+    let allowed = activeStations;
 
     // Filter strictly by effective zone if selected or auto-detected
     if (activeZoneObj) {
@@ -1626,7 +1628,7 @@ export const HomeMapBooking: React.FC = () => {
                   type="button"
                   onClick={() => setPassengerCount((prev) => Math.max(1, prev - 1))}
                   disabled={passengerCount <= 1}
-                  aria-label="Decrease number of riders"
+                  aria-label="Decrease number of users"
                   className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] disabled:bg-slate-100 disabled:text-slate-300 disabled:cursor-not-allowed flex items-center justify-center transition-all active:scale-95 shrink-0"
                 >
                   <Minus className="w-4 h-4 stroke-[2.5]" />
@@ -1645,7 +1647,7 @@ export const HomeMapBooking: React.FC = () => {
                   type="button"
                   onClick={() => setPassengerCount((prev) => Math.min(MAX_SHUTTLE_PASSENGERS, prev + 1))}
                   disabled={passengerCount >= MAX_SHUTTLE_PASSENGERS}
-                  aria-label="Increase number of riders"
+                  aria-label="Increase number of users"
                   className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#0D47A1] hover:bg-[#1565C0] text-white disabled:bg-slate-100 disabled:text-slate-300 disabled:cursor-not-allowed flex items-center justify-center transition-all active:scale-95 shrink-0"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1804,9 +1806,6 @@ export const HomeMapBooking: React.FC = () => {
                                 {formattedDist}
                               </span>
                             ) : null}
-                            <span className="text-[9px] font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase">
-                              {st.category || 'Stop'}
-                            </span>
                           </div>
                         </div>
                         <div className="text-xs text-slate-500 truncate">{st.address}</div>
@@ -1898,9 +1897,6 @@ export const HomeMapBooking: React.FC = () => {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1">
                         <div className="text-sm font-bold text-[#0D47A1] truncate min-w-0">{st.name}</div>
-                        <span className="text-[9px] font-bold text-white bg-[#0D47A1] px-1.5 py-0.5 rounded uppercase shrink-0">
-                          {st.category || 'Stop'}
-                        </span>
                       </div>
                       <div className="text-xs text-slate-500 truncate">{st.address}</div>
                     </div>

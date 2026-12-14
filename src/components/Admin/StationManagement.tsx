@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { ShuttleStation, StationCategory, OperationalZone } from '../../types';
+import { ShuttleStation, OperationalZone } from '../../types';
 import {
   listenToShuttleStations,
   addShuttleStation,
@@ -45,12 +45,10 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
   const [zones, setZones] = useState<OperationalZone[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [zoneFilter, setZoneFilter] = useState<string>('all');
 
   // Pinning & Editing Mode
   const [isPinningMode, setIsPinningMode] = useState<boolean>(false);
-  const [pinningTargetType, setPinningTargetType] = useState<'both' | 'dropoff_only' | 'pickup_only'>('both');
   const [selectedStation, setSelectedStation] = useState<ShuttleStation | null>(null);
   const [editingStation, setEditingStation] = useState<ShuttleStation | null>(null);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
@@ -66,8 +64,6 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
   const [formLat, setFormLat] = useState<string>('14.5547');
   const [formLng, setFormLng] = useState<string>('121.0244');
   const [formRadius, setFormRadius] = useState<number>(DEFAULT_STATION_RADIUS_METERS);
-  const [formCategory, setFormCategory] = useState<StationCategory>('stop');
-  const [formAllowedType, setFormAllowedType] = useState<'both' | 'pickup_only' | 'dropoff_only'>('both');
   const [formZoneId, setFormZoneId] = useState<string>('');
   const [formDescription, setFormDescription] = useState<string>('');
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
@@ -84,15 +80,10 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
 
   // Keep latest state in refs for Leaflet callbacks
   const isPinningModeRef = useRef(isPinningMode);
-  const pinningTargetTypeRef = useRef(pinningTargetType);
 
   useEffect(() => {
     isPinningModeRef.current = isPinningMode;
   }, [isPinningMode]);
-
-  useEffect(() => {
-    pinningTargetTypeRef.current = pinningTargetType;
-  }, [pinningTargetType]);
 
   // Native back handlers
   useBackHandler(
@@ -210,17 +201,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
     setFormLat(lat.toFixed(6));
     setFormLng(lng.toFixed(6));
 
-    const type = pinningTargetTypeRef.current;
-    const defaultName =
-      type === 'dropoff_only'
-        ? 'Designated Drop-off Point'
-        : type === 'pickup_only'
-        ? 'Designated Pick-up Point'
-        : 'Designated Shuttle Station';
-
-    setFormName((prev) => (prev && prev !== 'Designated Drop-off Point' && prev !== 'Designated Pick-up Point' ? prev : defaultName));
-    setFormCategory(type === 'dropoff_only' ? 'dropoff_point' : 'stop');
-    setFormAllowedType(type);
+    setFormName((prev) => (prev ? prev : 'Designated Shuttle Station'));
     setFormAddress(`Station Pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
 
     // Place visual temporary marker
@@ -316,12 +297,11 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
       st.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       st.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (st.description && st.description.toLowerCase().includes(searchQuery.toLowerCase()));
-    const matchesCat = categoryFilter === 'all' || st.category === categoryFilter;
     const selectedFilterZone = zones.find((z) => z.id === zoneFilter);
     const matchesZone =
       zoneFilter === 'all' ||
       (selectedFilterZone ? isStationInZone(st, selectedFilterZone) : st.zoneId === zoneFilter);
-    return matchesSearch && matchesCat && matchesZone;
+    return matchesSearch && matchesZone;
   });
 
   // 4. Render Station Pins & Radius Circles
@@ -342,25 +322,19 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
       const isCurrentSelected = selectedStation?.id === st.id;
       const isActive = st.isActive !== false;
 
-      const isDropoffOnly = st.allowedType === 'dropoff_only' || (st.allowDropoff && !st.allowPickup);
-      const isPickupOnly = st.allowedType === 'pickup_only' || (st.allowPickup && !st.allowDropoff);
-
-      // Color coding based on status and category
+      // Color coding based on active/selected status
       const badgeBg = !isActive
         ? 'bg-slate-400 border-slate-200'
         : isCurrentSelected
         ? 'bg-[#0D47A1] border-amber-300 ring-4 ring-[#0D47A1]/20'
-        : isDropoffOnly
-        ? 'bg-purple-700 border-white'
         : 'bg-[#0D47A1] border-white';
 
       const stationIcon = L.divIcon({
         className: 'station-map-pin',
         html: `
           <div class="flex items-center gap-1.5 ${badgeBg} text-white font-black text-[10px] px-2.5 py-1 rounded-full border-2 shadow-xl uppercase tracking-wider whitespace-nowrap cursor-pointer transition-transform hover:scale-105 select-none">
-            <span class="w-2 h-2 ${isActive ? (isDropoffOnly ? 'bg-amber-300' : 'bg-emerald-400') : 'bg-slate-300'} rounded-full"></span>
+            <span class="w-2 h-2 ${isActive ? 'bg-emerald-400' : 'bg-slate-300'} rounded-full"></span>
             <span>${st.name}</span>
-            ${isDropoffOnly ? '<span class="text-[8px] bg-purple-900/50 px-1 rounded">Drop</span>' : ''}
           </div>
         `,
         iconSize: [130, 28],
@@ -374,7 +348,6 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
           <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
             <div>
               <b class="text-xs text-[#0D47A1] font-black">${st.name}</b>
-              <span class="text-[8px] block font-bold uppercase text-slate-500">${st.category || 'Stop'}</span>
             </div>
             <span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded ${st.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
               ${st.isActive ? 'ACTIVE' : 'INACTIVE'}
@@ -414,8 +387,8 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
       const circleRadius = st.radiusMeters || DEFAULT_STATION_RADIUS_METERS;
       L.circle([st.latitude, st.longitude], {
         radius: circleRadius,
-        color: isActive ? (isDropoffOnly ? '#7B1FA2' : '#0D47A1') : '#94A3B8',
-        fillColor: isActive ? (isDropoffOnly ? '#AB47BC' : '#2196F3') : '#CBD5E1',
+        color: isActive ? '#0D47A1' : '#94A3B8',
+        fillColor: isActive ? '#2196F3' : '#CBD5E1',
         fillOpacity: isActive ? 0.12 : 0.05,
         weight: 1.5,
         dashArray: isActive ? undefined : '4, 4',
@@ -446,10 +419,6 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
     setFormLat(st.latitude.toString());
     setFormLng(st.longitude.toString());
     setFormRadius(st.radiusMeters || DEFAULT_STATION_RADIUS_METERS);
-    setFormCategory(st.category || 'stop');
-    setFormAllowedType(
-      st.allowedType || (st.allowDropoff && !st.allowPickup ? 'dropoff_only' : st.allowPickup && !st.allowDropoff ? 'pickup_only' : 'both')
-    );
     setFormZoneId(st.zoneId || '');
     setFormDescription(st.description || '');
     setFormIsActive(st.isActive !== false);
@@ -457,39 +426,20 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
   };
 
   // Open Add Form
-  const handleOpenAdd = (presetType: 'both' | 'dropoff_only' | 'pickup_only' = 'both') => {
+  const handleOpenAdd = () => {
     setEditingStation(null);
     setFormStep(1);
-    setFormName(presetType === 'dropoff_only' ? 'Designated Drop-off Point' : presetType === 'pickup_only' ? 'Designated Pick-up Point' : '');
+    setFormName('');
     setFormAddress('');
     
     const defaultZone = zones.length > 0 ? zones[0] : null;
     setFormLat(defaultZone?.centerLatitude?.toString() || '14.1153');
     setFormLng(defaultZone?.centerLongitude?.toString() || '120.9621');
     setFormRadius(DEFAULT_STATION_RADIUS_METERS);
-    setFormCategory(presetType === 'dropoff_only' ? 'dropoff_point' : 'stop');
-    setFormAllowedType(presetType);
     setFormZoneId(defaultZone ? defaultZone.id : '');
     setFormDescription('');
     setFormIsActive(true);
     setShowAddForm(true);
-  };
-
-  // Trigger Interactive Pinning Mode with Preset
-  const handleStartPinning = (type: 'both' | 'dropoff_only' | 'pickup_only' = 'both') => {
-    setPinningTargetType(type);
-    setFormAllowedType(type);
-    setFormCategory(type === 'dropoff_only' ? 'dropoff_point' : 'stop');
-    setFormName(type === 'dropoff_only' ? 'Designated Drop-off Point' : type === 'pickup_only' ? 'Designated Pick-up Point' : '');
-    if (!formZoneId && zones.length > 0) {
-      setFormZoneId(zones[0].id);
-    }
-    setIsPinningMode(true);
-    setNotification(
-      type === 'dropoff_only'
-        ? 'Click anywhere on the map to pin a new Drop-off Destination.'
-        : 'Click anywhere on the map to drop a new station pin.'
-    );
   };
 
   // Close Form
@@ -522,9 +472,6 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
       return;
     }
 
-    const allowPickup = formAllowedType === 'both' || formAllowedType === 'pickup_only';
-    const allowDropoff = formAllowedType === 'both' || formAllowedType === 'dropoff_only';
-
     // Auto-resolve zone if not explicitly set or if zone selection is empty
     const detectedZone = findZoneForStation(
       { latitude: lat, longitude: lng, zoneId: formZoneId || undefined },
@@ -543,10 +490,9 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
           latitude: lat,
           longitude: lng,
           radiusMeters: Number(formRadius) || DEFAULT_STATION_RADIUS_METERS,
-          category: formCategory,
-          allowedType: formAllowedType,
-          allowPickup,
-          allowDropoff,
+          allowedType: 'both',
+          allowPickup: true,
+          allowDropoff: true,
           zoneId: finalZoneId,
           zoneName: finalZoneName,
           description: formDescription.trim(),
@@ -562,10 +508,9 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
           latitude: lat,
           longitude: lng,
           radiusMeters: Number(formRadius) || DEFAULT_STATION_RADIUS_METERS,
-          category: formCategory,
-          allowedType: formAllowedType,
-          allowPickup,
-          allowDropoff,
+          allowedType: 'both',
+          allowPickup: true,
+          allowDropoff: true,
           zoneId: finalZoneId,
           zoneName: finalZoneName,
           description: formDescription.trim(),
@@ -658,14 +603,14 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
           </div>
           {showExplanation && (
             <p className="text-xs text-slate-600 font-medium mt-2 animate-in fade-in duration-200 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
-              E-Shuttles strictly operate between designated pinned stations. Customers can only tag these pins for pick-up and drop-off. If a customer is outside the allowed proximity radius, booking is automatically restricted.
+              E-Shuttles strictly operate between designated pinned stations. Users can only tag these pins for pick-up and drop-off. If a user is outside the allowed proximity radius, booking is automatically restricted.
             </p>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
-            onClick={() => handleOpenAdd('both')}
+            onClick={handleOpenAdd}
             className="px-4 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-transform"
           >
             <Plus className="w-4 h-4" />
@@ -772,9 +717,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
               <div className="flex items-center gap-2 min-w-0">
                 <Compass className="w-4 h-4 animate-spin shrink-0" />
                 <span className="break-words">
-                  {pinningTargetType === 'dropoff_only'
-                    ? 'Tap anywhere on map to pin a Drop-off point'
-                    : 'Tap anywhere on map or pan to center point'}
+                  Tap anywhere on map or pan to center point
                 </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -800,11 +743,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
           <div className="absolute bottom-3 left-3 z-10 bg-white/95 backdrop-blur-md border border-[#0D47A1] text-[#0D47A1] p-2.5 rounded-2xl shadow-md text-[10px] font-bold space-y-1">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 bg-[#0D47A1] rounded-full"></span>
-              <span>Pickup & Drop-off Station</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 bg-purple-700 rounded-full"></span>
-              <span>Drop-off Only Station</span>
+              <span>Designated Station Pin</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 bg-[#2196F3]/30 border border-[#0D47A1] rounded-full"></span>
@@ -860,7 +799,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto min-w-0">
+            <div className="w-full sm:w-auto min-w-0">
               {/* Zone Filter */}
               <select
                 value={zoneFilter}
@@ -873,20 +812,6 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
                     {z.name}
                   </option>
                 ))}
-              </select>
-
-              {/* Category Filter */}
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full max-w-full min-w-0 sm:w-auto px-2.5 py-2 bg-[#E3F2FD] border border-[#0D47A1]/40 rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none truncate"
-              >
-                <option value="all">All Categories</option>
-                <option value="terminal">Terminals</option>
-                <option value="campus_gate">Campus Gates</option>
-                <option value="hub">Hubs</option>
-                <option value="building">Buildings</option>
-                <option value="stop">Stops</option>
               </select>
             </div>
           </div>
@@ -929,25 +854,6 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
                         <p className="text-[11px] text-slate-500 font-medium break-words mt-0.5" title={st.address}>
                           {st.address}
                         </p>
-                      </div>
-
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-[#0D47A1] text-white">
-                          {st.category || 'Stop'}
-                        </span>
-                        <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded ${
-                          st.allowedType === 'dropoff_only' || (st.allowDropoff && !st.allowPickup)
-                            ? 'bg-purple-100 text-purple-800 border border-purple-200'
-                            : st.allowedType === 'pickup_only' || (st.allowPickup && !st.allowDropoff)
-                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        }`}>
-                          {st.allowedType === 'dropoff_only' || (st.allowDropoff && !st.allowPickup)
-                            ? '🏁 Drop-off Only'
-                            : st.allowedType === 'pickup_only' || (st.allowPickup && !st.allowDropoff)
-                            ? '📍 Pick-up Only'
-                            : '🟢 Pick & Drop'}
-                        </span>
                       </div>
                     </div>
 
@@ -1174,54 +1080,19 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] font-black text-[#0D47A1] uppercase block mb-1">
-                        Category
-                      </label>
-                      <select
-                        value={formCategory}
-                        onChange={(e) => setFormCategory(e.target.value as StationCategory)}
-                        className="w-full px-3 py-2 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none"
-                      >
-                        <option value="terminal">Terminal</option>
-                        <option value="campus_gate">Campus Gate</option>
-                        <option value="dropoff_point">Drop-off Point</option>
-                        <option value="hub">Transit Hub</option>
-                        <option value="building">Campus Building</option>
-                        <option value="stop">Regular Stop</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="text-[10px] font-black text-[#0D47A1] uppercase block mb-1">
-                        Catchment Radius
-                      </label>
-                      <select
-                        value={formRadius}
-                        onChange={(e) => setFormRadius(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none"
-                      >
-                        <option value={50}>50m (Exact Spot)</option>
-                        <option value={100}>100m (Standard Pin Catchment)</option>
-                        <option value={150}>150m (Medium Bay)</option>
-                        <option value={200}>200m (Wide Hub)</option>
-                      </select>
-                    </div>
-                  </div>
-
                   <div>
                     <label className="text-[10px] font-black text-[#0D47A1] uppercase block mb-1">
-                      Allowed Operation Type *
+                      Catchment Radius
                     </label>
                     <select
-                      value={formAllowedType}
-                      onChange={(e) => setFormAllowedType(e.target.value as 'both' | 'pickup_only' | 'dropoff_only')}
-                      className="w-full px-3 py-2 bg-[#E3F2FD] border-2 border-[#0D47A1] rounded-xl text-xs font-black text-[#0D47A1] focus:outline-none"
+                      value={formRadius}
+                      onChange={(e) => setFormRadius(Number(e.target.value))}
+                      className="w-full px-3 py-2 bg-[#E3F2FD]/50 border border-[#0D47A1] rounded-xl text-xs font-bold text-[#0D47A1] focus:outline-none"
                     >
-                      <option value="both">🟢 Both Pick-up and Drop-off Allowed</option>
-                      <option value="dropoff_only">🏁 Drop-off Destination Only</option>
-                      <option value="pickup_only">📍 Pick-up Origin Only</option>
+                      <option value={50}>50m (Exact Spot)</option>
+                      <option value={100}>100m (Standard Pin Catchment)</option>
+                      <option value={150}>150m (Medium Bay)</option>
+                      <option value={200}>200m (Wide Hub)</option>
                     </select>
                   </div>
 
@@ -1247,7 +1118,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
                       className="w-4 h-4 rounded text-[#0D47A1] border-gray-300 focus:ring-[#0D47A1]"
                     />
                     <label htmlFor="formIsActive" className="text-xs font-bold text-[#0D47A1]">
-                      Station is Active for Customer Pick-up / Drop-off
+                      Station is Active for User Pick-up / Drop-off
                     </label>
                   </div>
 
@@ -1373,7 +1244,7 @@ export const StationManagement: React.FC<StationManagementProps> = () => {
                 <span>⚠️ Geofence Impact:</span>
               </p>
               <p className="text-[11px] leading-relaxed">
-                Customers will no longer be able to select or book rides to/from this designated stop.
+                Users will no longer be able to select or book rides to/from this designated stop.
               </p>
             </div>
 

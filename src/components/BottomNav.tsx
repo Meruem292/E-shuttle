@@ -369,7 +369,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           </div>
           <span className="text-[10px] sm:text-xs tracking-tight truncate w-full text-center">
             <span className="sm:hidden">Shuttles</span>
-            <span className="hidden sm:inline">Fleet & Stops</span>
+            <span className="hidden sm:inline">E-Shuttle & Stops</span>
           </span>
         </button>
 

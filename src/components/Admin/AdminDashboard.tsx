@@ -56,6 +56,7 @@ import {
   updateTicketStatus,
   issueTicketWarning,
   getOrCreateTicketChatChannel,
+  resolveReportedTarget,
   INCIDENT_CATEGORIES,
 } from '../../services/ticketService';
 import {
@@ -493,6 +494,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
   } | null>(null);
   const [suspensionDurationChoice, setSuspensionDurationChoice] = useState<'1_day' | '3_days' | 'other'>('1_day');
   const [customSuspensionDays, setCustomSuspensionDays] = useState<number>(7);
+  const [suspensionReason, setSuspensionReason] = useState<string>('');
 
   // Detail View Modals
   const [selectedCustomer, setSelectedCustomer] = useState<UserProfile | null>(null);
@@ -555,6 +557,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
   const [adminWarningModal, setAdminWarningModal] = useState<{
     ticket: IncidentTicket;
     reason: string;
+    selectedTargetId: string;
   } | null>(null);
   const [isSubmittingAdminWarning, setIsSubmittingAdminWarning] = useState<boolean>(false);
   const [adminResolutionModal, setAdminResolutionModal] = useState<{
@@ -580,6 +583,12 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
   } | null>(null);
   const [managingTicketId, setManagingTicketId] = useState<string | null>(null);
   const [showAccountFilterDrawer, setShowAccountFilterDrawer] = useState<boolean>(false);
+  const [selectedPerformanceDay, setSelectedPerformanceDay] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const [filterRidesByPerformanceDay, setFilterRidesByPerformanceDay] = useState<boolean>(false);
+  const [driverModalDayFilter, setDriverModalDayFilter] = useState<string>('ALL');
 
   // Native Back Button Handlers for Admin Modals
   useBackHandler(
@@ -726,9 +735,18 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     'admin-delete-account-modal'
   );
 
-  // Handler: Confirm Account Suspension with Duration Choices & Admin PIN
+  // Handler: Confirm Account Suspension with Duration Choices, Reason & Admin PIN
   const handleConfirmSuspension = () => {
     if (!suspendModalData) return;
+    if (!suspendModalData.id) {
+      toast.error('Please select the reported driver account to suspend.');
+      return;
+    }
+    const reasonText = suspensionReason.trim();
+    if (!reasonText) {
+      toast.error('Please enter a reason why this account is being suspended.');
+      return;
+    }
     const { type, id, name } = suspendModalData;
 
     let days = 1;
@@ -740,7 +758,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
     promptAdminPin({
       title: `Authorize Account Suspension (${days > 0 ? `${days} Day(s)` : 'Permanent'})`,
-      actionDescription: `Enter Action PIN to suspend ${type} "${name}" for ${days > 0 ? `${days} days` : 'indefinite time'}.`,
+      actionDescription: `Enter Action PIN to suspend ${type} "${name}" for ${days > 0 ? `${days} days` : 'indefinite time'}. Reason: ${reasonText}`,
       entityName: `${name} (${type})`,
       severity: 'danger',
       onConfirm: async () => {
@@ -749,10 +767,11 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             await updateDoc(doc(db, 'users', id), {
               accountStatus: 'SUSPENDED',
               suspendedUntil,
+              suspensionReason: reasonText,
               updatedAt: serverTimestamp(),
             });
             if (selectedCustomer && selectedCustomer.uid === id) {
-              setSelectedCustomer({ ...selectedCustomer, accountStatus: 'SUSPENDED', suspendedUntil });
+              setSelectedCustomer({ ...selectedCustomer, accountStatus: 'SUSPENDED', suspendedUntil, suspensionReason: reasonText });
             }
             logActivity({
               action: 'STATUS_CHANGE',
@@ -760,10 +779,10 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               entityType: 'USER',
               entityId: id,
               entityName: name,
-              summary: `User "${name}" suspended for ${days > 0 ? `${days} days` : 'indefinite time'}`,
+              summary: `User "${name}" suspended for ${days > 0 ? `${days} days` : 'indefinite time'} — Reason: ${reasonText}`,
               details: {
                 summary: `Admin applied temporary account suspension with ACTION PIN authorization`,
-                metadata: { suspendedUntil, days },
+                metadata: { suspendedUntil, days, suspensionReason: reasonText },
               },
               performedBy: {
                 uid: currentUser?.uid || 'admin',
@@ -780,12 +799,13 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 title: `⛔ Account Suspended (${days > 0 ? `${days} Day(s)` : 'Indefinite'})`,
                 message: `Your E-Shuttle account has been suspended by an Administrator for ${
                   days > 0 ? `${days} day(s)` : 'an indefinite duration'
-                }. You may submit an appeal from the Suspension Notice screen.`,
+                }. Reason: ${reasonText}`,
                 type: 'warning',
                 meta: {
                   userId: id,
                   accountStatus: 'SUSPENDED',
                   suspendedUntil,
+                  suspensionReason: reasonText,
                 },
               },
               id
@@ -796,10 +816,11 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             await updateDoc(doc(db, 'drivers', id), {
               accountStatus: 'SUSPENDED',
               suspendedUntil,
+              suspensionReason: reasonText,
               updatedAt: serverTimestamp(),
             });
             if (selectedDriverModal && selectedDriverModal.uid === id) {
-              setSelectedDriverModal({ ...selectedDriverModal, accountStatus: 'SUSPENDED', suspendedUntil });
+              setSelectedDriverModal({ ...selectedDriverModal, accountStatus: 'SUSPENDED', suspendedUntil, suspensionReason: reasonText });
             }
             logActivity({
               action: 'STATUS_CHANGE',
@@ -807,10 +828,10 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               entityType: 'DRIVER',
               entityId: id,
               entityName: name,
-              summary: `Driver "${name}" suspended for ${days > 0 ? `${days} days` : 'indefinite time'}`,
+              summary: `Driver "${name}" suspended for ${days > 0 ? `${days} days` : 'indefinite time'} — Reason: ${reasonText}`,
               details: {
                 summary: `Admin applied temporary driver suspension with ACTION PIN authorization`,
-                metadata: { suspendedUntil, days },
+                metadata: { suspendedUntil, days, suspensionReason: reasonText },
               },
               performedBy: {
                 uid: currentUser?.uid || 'admin',
@@ -827,12 +848,13 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 title: `⛔ Driver Account Suspended (${days > 0 ? `${days} Day(s)` : 'Indefinite'})`,
                 message: `Your E-Shuttle driver account has been suspended by an Administrator for ${
                   days > 0 ? `${days} day(s)` : 'an indefinite duration'
-                }. You may submit a formal appeal for review.`,
+                }. Reason: ${reasonText}`,
                 type: 'warning',
                 meta: {
                   driverId: id,
                   accountStatus: 'SUSPENDED',
                   suspendedUntil,
+                  suspensionReason: reasonText,
                 },
               },
               id
@@ -841,6 +863,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             toast.success(`Driver "${name}" suspended for ${days > 0 ? `${days} days` : 'indefinite time'}.`);
           }
           setSuspendModalData(null);
+          setSuspensionReason('');
         } catch (err: any) {
           console.error('Error suspending account:', err);
           toast.error(err?.message || 'Error suspending account');
@@ -856,7 +879,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
     promptAdminPin({
       title: `Authorize Delete ${target.role.toUpperCase()} Account`,
-      actionDescription: `Enter Secret PIN to permanently purge ${target.role} account "${target.name}" from database records`,
+      actionDescription: `Enter Secret PIN to permanently delete ${target.role} account "${target.name}" from database records`,
       entityName: `${target.name} (${target.role})`,
       severity: 'danger',
       onConfirm: async () => {
@@ -881,7 +904,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             entityName: name,
             summary: `Administrator permanently deleted ${targetRole} account "${name}" (${email || id})`,
             details: {
-              summary: `Account purged from database records by administrator with Secret PIN authorization`,
+              summary: `Account deleted from database records by administrator with Secret PIN authorization`,
               metadata: { id, name, role: targetRole, email },
             },
             performedBy: {
@@ -1248,126 +1271,174 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  // Handler: Update Driver Status
+  // Handler: Update Driver Status (Reactivation from SUSPENDED requires Security PIN)
   const handleUpdateDriverStatus = async (
     driverId: string,
     newStatus: 'APPROVED' | 'REJECTED' | 'SUSPENDED'
   ) => {
     const targetDriver = drivers.find((d) => d.uid === driverId);
-    try {
-      await updateDoc(doc(db, 'drivers', driverId), {
-        accountStatus: newStatus,
-        ...(newStatus === 'APPROVED' ? { suspendedUntil: null } : {}),
-        updatedAt: serverTimestamp(),
-      });
-      if (selectedDriverModal && selectedDriverModal.uid === driverId) {
-        setSelectedDriverModal({ ...selectedDriverModal, accountStatus: newStatus });
-      }
 
-      logActivity({
-        action: 'STATUS_CHANGE',
-        actionLabel: `Driver ${newStatus}`,
-        entityType: 'DRIVER',
-        entityId: driverId,
-        entityName: targetDriver?.fullName || driverId,
-        summary: `Driver "${targetDriver?.fullName || driverId}" account status changed to ${newStatus}`,
-        details: {
-          summary: `Admin modified driver approval state`,
-          before: { accountStatus: targetDriver?.accountStatus },
-          after: { accountStatus: newStatus },
-        },
-        severity: newStatus === 'APPROVED' ? 'success' : 'danger',
-      }).catch(() => {});
-
-      addAppNotification(
-        {
-          title:
-            newStatus === 'APPROVED'
-              ? `🎉 Driver Account Approved!`
-              : newStatus === 'REJECTED'
-              ? `❌ Driver Application Not Approved`
-              : `⛔ Driver Account Suspended`,
-          message:
-            newStatus === 'APPROVED'
-              ? `Congratulations ${
-                  targetDriver?.fullName || 'Driver'
-                }! Your E-Shuttle driver account is now APPROVED and active. You can now go ONLINE and accept passenger pickup requests.`
-              : newStatus === 'REJECTED'
-              ? `Your E-Shuttle driver application was not approved by the Administrator. Please contact Admin Support for assistance.`
-              : `Your E-Shuttle driver account has been suspended by the Administrator.`,
-          type: newStatus === 'APPROVED' ? 'account' : 'warning',
-          meta: {
-            driverId,
+    const executeStatusUpdate = async () => {
+      try {
+        await updateDoc(doc(db, 'drivers', driverId), {
+          accountStatus: newStatus,
+          ...(newStatus === 'APPROVED' ? { suspendedUntil: null, suspensionReason: null } : {}),
+          updatedAt: serverTimestamp(),
+        });
+        if (selectedDriverModal && selectedDriverModal.uid === driverId) {
+          setSelectedDriverModal({
+            ...selectedDriverModal,
             accountStatus: newStatus,
-          },
-        },
-        driverId
-      );
+            ...(newStatus === 'APPROVED' ? { suspendedUntil: null, suspensionReason: null } : {}),
+          });
+        }
 
-      toast.success(`Driver status updated to ${newStatus}.`);
-    } catch (err: any) {
-      console.error('Error updating driver status:', err);
-      toast.error(err?.message || 'Error updating driver status');
+        logActivity({
+          action: 'STATUS_CHANGE',
+          actionLabel: `Driver ${newStatus}`,
+          entityType: 'DRIVER',
+          entityId: driverId,
+          entityName: targetDriver?.fullName || driverId,
+          summary: `Driver "${targetDriver?.fullName || driverId}" account status changed to ${newStatus}`,
+          details: {
+            summary: `Admin modified driver approval state`,
+            before: { accountStatus: targetDriver?.accountStatus },
+            after: { accountStatus: newStatus },
+          },
+          severity: newStatus === 'APPROVED' ? 'success' : 'danger',
+        }).catch(() => {});
+
+        addAppNotification(
+          {
+            title:
+              newStatus === 'APPROVED'
+                ? `🎉 Driver Account Approved!`
+                : newStatus === 'REJECTED'
+                ? `❌ Driver Application Not Approved`
+                : `⛔ Driver Account Suspended`,
+            message:
+              newStatus === 'APPROVED'
+                ? `Congratulations ${
+                    targetDriver?.fullName || 'Driver'
+                  }! Your E-Shuttle driver account is now APPROVED and active. You can now go ONLINE and accept passenger pickup requests.`
+                : newStatus === 'REJECTED'
+                ? `Your E-Shuttle driver application was not approved by the Administrator. Please contact Admin Support for assistance.`
+                : `Your E-Shuttle driver account has been suspended by the Administrator.`,
+            type: newStatus === 'APPROVED' ? 'account' : 'warning',
+            meta: {
+              driverId,
+              accountStatus: newStatus,
+            },
+          },
+          driverId
+        );
+
+        toast.success(
+          targetDriver?.accountStatus === 'SUSPENDED' && newStatus === 'APPROVED'
+            ? `Driver "${targetDriver.fullName}" reactivated.`
+            : `Driver status updated to ${newStatus}.`
+        );
+      } catch (err: any) {
+        console.error('Error updating driver status:', err);
+        toast.error(err?.message || 'Error updating driver status');
+      }
+    };
+
+    if (targetDriver?.accountStatus === 'SUSPENDED' && newStatus === 'APPROVED') {
+      promptAdminPin({
+        title: 'Authorize Account Reactivation',
+        actionDescription: `Enter Security PIN to reactivate driver "${targetDriver?.fullName || driverId}" and lift their suspension.`,
+        entityName: `${targetDriver?.fullName || driverId} (driver)`,
+        severity: 'warning',
+        onConfirm: executeStatusUpdate,
+      });
+      return;
     }
+
+    await executeStatusUpdate();
   };
 
-  // Handler: Update Customer Account Status
+  // Handler: Update Customer Account Status (Reactivation from SUSPENDED requires Security PIN)
   const handleUpdateCustomerStatus = async (
     userId: string,
     newStatus: 'APPROVED' | 'SUSPENDED'
   ) => {
     const targetCustomer = customers.find((c) => c.uid === userId);
-    try {
-      await updateDoc(doc(db, 'users', userId), {
-        accountStatus: newStatus,
-        ...(newStatus === 'APPROVED' ? { suspendedUntil: null } : {}),
-        updatedAt: serverTimestamp(),
-      });
-      if (selectedCustomer && selectedCustomer.uid === userId) {
-        setSelectedCustomer({ ...selectedCustomer, accountStatus: newStatus });
-      }
 
-      logActivity({
-        action: 'STATUS_CHANGE',
-        actionLabel: `User ${newStatus}`,
-        entityType: 'USER',
-        entityId: userId,
-        entityName: targetCustomer?.fullName || userId,
-        summary: `User "${targetCustomer?.fullName || userId}" account status changed to ${newStatus}`,
-        details: {
-          summary: `Admin modified customer account state`,
-          before: { accountStatus: targetCustomer?.accountStatus },
-          after: { accountStatus: newStatus },
-        },
-        severity: newStatus === 'APPROVED' ? 'success' : 'danger',
-      }).catch(() => {});
-
-      addAppNotification(
-        {
-          title:
-            newStatus === 'APPROVED'
-              ? `✅ Account Reinstated & Active`
-              : `⛔ Account Suspended`,
-          message:
-            newStatus === 'APPROVED'
-              ? `Welcome back ${
-                  targetCustomer?.fullName || 'User'
-                }! Your E-Shuttle account has been reinstated by an Administrator. You can now request shuttle pickups.`
-              : `Your E-Shuttle user account has been suspended by an Administrator.`,
-          type: newStatus === 'APPROVED' ? 'account' : 'warning',
-          meta: {
-            userId,
+    const executeStatusUpdate = async () => {
+      try {
+        await updateDoc(doc(db, 'users', userId), {
+          accountStatus: newStatus,
+          ...(newStatus === 'APPROVED' ? { suspendedUntil: null, suspensionReason: null } : {}),
+          updatedAt: serverTimestamp(),
+        });
+        if (selectedCustomer && selectedCustomer.uid === userId) {
+          setSelectedCustomer({
+            ...selectedCustomer,
             accountStatus: newStatus,
-          },
-        },
-        userId
-      );
+            ...(newStatus === 'APPROVED' ? { suspendedUntil: null, suspensionReason: null } : {}),
+          });
+        }
 
-      toast.success(`User status updated to ${newStatus}.`);
-    } catch (err: any) {
-      console.error('Error updating customer status:', err);
-      toast.error(err?.message || 'Error updating customer status');
+        logActivity({
+          action: 'STATUS_CHANGE',
+          actionLabel: `User ${newStatus}`,
+          entityType: 'USER',
+          entityId: userId,
+          entityName: targetCustomer?.fullName || userId,
+          summary: `User "${targetCustomer?.fullName || userId}" account status changed to ${newStatus}`,
+          details: {
+            summary: `Admin modified customer account state`,
+            before: { accountStatus: targetCustomer?.accountStatus },
+            after: { accountStatus: newStatus },
+          },
+          severity: newStatus === 'APPROVED' ? 'success' : 'danger',
+        }).catch(() => {});
+
+        addAppNotification(
+          {
+            title:
+              newStatus === 'APPROVED'
+                ? `✅ Account Reinstated & Active`
+                : `⛔ Account Suspended`,
+            message:
+              newStatus === 'APPROVED'
+                ? `Welcome back ${
+                    targetCustomer?.fullName || 'User'
+                  }! Your E-Shuttle account has been reinstated by an Administrator. You can now request shuttle pickups.`
+                : `Your E-Shuttle user account has been suspended by an Administrator.`,
+            type: newStatus === 'APPROVED' ? 'account' : 'warning',
+            meta: {
+              userId,
+              accountStatus: newStatus,
+            },
+          },
+          userId
+        );
+
+        toast.success(
+          targetCustomer?.accountStatus === 'SUSPENDED' && newStatus === 'APPROVED'
+            ? `User "${targetCustomer.fullName}" reactivated.`
+            : `User status updated to ${newStatus}.`
+        );
+      } catch (err: any) {
+        console.error('Error updating customer status:', err);
+        toast.error(err?.message || 'Error updating customer status');
+      }
+    };
+
+    if (targetCustomer?.accountStatus === 'SUSPENDED' && newStatus === 'APPROVED') {
+      promptAdminPin({
+        title: 'Authorize Account Reactivation',
+        actionDescription: `Enter Security PIN to reactivate user "${targetCustomer?.fullName || userId}" and lift their suspension.`,
+        entityName: `${targetCustomer?.fullName || userId} (user)`,
+        severity: 'warning',
+        onConfirm: executeStatusUpdate,
+      });
+      return;
     }
+
+    await executeStatusUpdate();
   };
 
   // Approve & Open RFID Pairing Modal
@@ -1376,6 +1447,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       await updateDoc(doc(db, 'drivers', driver.uid), {
         accountStatus: 'APPROVED',
         suspendedUntil: null,
+        suspensionReason: null,
         updatedAt: serverTimestamp(),
       });
       setTargetRfidDriverId(driver.uid);
@@ -1559,7 +1631,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     return formatted;
   };
 
-  const getDriverTripStats = (driverUid: string) => {
+  const getDriverTripStats = (driverUid: string, targetDayKey: string = todayDayKey) => {
     const driverBookings = allBookings
       .filter((b) => b.driverId === driverUid)
       .sort(
@@ -1604,6 +1676,10 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     const todayEntry = byDayMap.get(todayDayKey);
     const todayTripsCount = todayEntry?.tripsCount || 0;
     const todayPassengersCount = todayEntry?.passengersCount || 0;
+    const selectedEntry = byDayMap.get(targetDayKey);
+    const selectedDayTripsCount = selectedEntry?.tripsCount || 0;
+    const selectedDayPassengersCount = selectedEntry?.passengersCount || 0;
+    const selectedDayTrips = selectedEntry?.trips || [];
     const totalCompletedCount = completedTrips.length;
     const totalPassengersCount = completedTrips.reduce(
       (sum, t) => sum + Math.max(1, Number(t.passengerCount || 1)),
@@ -1616,6 +1692,9 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       activeTrips,
       todayTripsCount,
       todayPassengersCount,
+      selectedDayTripsCount,
+      selectedDayPassengersCount,
+      selectedDayTrips,
       totalCompletedCount,
       totalPassengersCount,
       dailyBreakdown,
@@ -1629,6 +1708,26 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
     ['SEARCHING', 'DRIVER_ASSIGNED', 'DRIVER_ARRIVING', 'DRIVER_ARRIVED', 'RIDE_STARTED'].includes(b.status)
   );
   const completedBookings = allBookings.filter((b) => b.status === 'COMPLETED');
+
+  // Build available day keys (Today + past 30 days + any historical dates with completed trips)
+  const completedCountByDay = completedBookings.reduce<Record<string, number>>((acc, b) => {
+    const key = getDayKey(b.completedAt || b.createdAt);
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+
+  const availablePerformanceDays = (() => {
+    const daySet = new Set<string>();
+    const now = new Date();
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      daySet.add(getDayKey(d.getTime()));
+    }
+    Object.keys(completedCountByDay).forEach((k) => daySet.add(k));
+    if (selectedPerformanceDay) daySet.add(selectedPerformanceDay);
+    return Array.from(daySet).sort((a, b) => b.localeCompare(a));
+  })();
 
   // Strict separation: Filter out any drivers or admins from customer accounts
   const driverUids = new Set(drivers.map((d) => d.uid));
@@ -1712,6 +1811,11 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
   // Filtered Rides Log
   const filteredRides = allBookings.filter((b) => {
+    if (filterRidesByPerformanceDay) {
+      const rideDayKey = getDayKey(b.completedAt || b.createdAt);
+      if (rideDayKey !== selectedPerformanceDay) return false;
+    }
+
     const q = rideSearch.toLowerCase();
     const matchesSearch =
       b.customerName?.toLowerCase().includes(q) ||
@@ -1757,13 +1861,13 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         return {
           title: 'People',
           badge: 'ACCOUNTS',
-          subtitle: 'Manage riders, shuttle drivers, approvals, and RFID cards',
+          subtitle: 'Manage users, shuttle drivers, approvals, and RFID cards',
         };
       case 'zones':
         return {
           title: 'Service Areas',
           badge: 'AREAS',
-          subtitle: 'Set where shuttles can pick up and drop off riders',
+          subtitle: 'Set where shuttles can pick up and drop off users',
         };
       case 'stations':
         return {
@@ -1787,7 +1891,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         return {
           title: 'Reports & Help',
           badge: 'SUPPORT',
-          subtitle: 'View rider and driver safety reports and help requests',
+          subtitle: 'View user and driver safety reports and help requests',
         };
       case 'settings':
         return {
@@ -1800,7 +1904,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         return {
           title: 'Home',
           badge: 'ADMIN',
-          subtitle: 'Overview of riders, drivers, shuttles, and live trips',
+          subtitle: 'Overview of users, drivers, shuttles, and live trips',
         };
     }
   };
@@ -1809,8 +1913,8 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
   return (
     <div className="h-full overflow-y-auto overflow-x-hidden bg-[#E3F2FD] text-[#0D47A1] p-3 sm:p-5 pb-36 max-w-6xl w-full mx-auto space-y-5">
       {/* Dynamic Page Title Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <img
             src={activeAppLogo}
             onError={(e) => {
@@ -1841,7 +1945,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => setIsSupportChatsModalOpen(true)}
             className="p-2 bg-[#0D47A1] text-white hover:bg-[#1565C0] border-2 border-[#0D47A1] rounded-xl flex items-center justify-center active:scale-95 shadow-sm transition-all relative shrink-0"
@@ -1859,15 +1963,6 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             className="p-2 bg-white border-2 border-[#0D47A1] rounded-xl text-[#0D47A1] hover:bg-[#E3F2FD] transition-colors active:scale-95 shadow-sm shrink-0"
             iconClassName="w-4 h-4 text-[#0D47A1]"
           />
-
-          <button
-            onClick={logout}
-            className="px-2.5 sm:px-3 py-1.5 bg-white border-2 border-[#0D47A1] rounded-xl text-[#0D47A1] hover:bg-[#E3F2FD] transition-colors font-bold text-xs uppercase flex items-center gap-1.5 active:scale-95 shadow-sm shrink-0"
-            title="Sign out of administrator session"
-          >
-            <LogOut className="w-3.5 h-3.5 text-[#0D47A1]" />
-            <span className="inline">Sign Out</span>
-          </button>
         </div>
       </div>
 
@@ -2042,80 +2137,6 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             </div>
           )}
 
-          {/* Quick Tasks Step 1-2-3 Strip */}
-          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-4 shadow-md space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-black text-[#0D47A1]">Quick Tasks</h2>
-                <p className="text-xs text-slate-600 font-medium">
-                  Start with these 3 simple checks to keep shuttles running smoothly.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setTutorialInitialStep(0);
-                  setIsTutorialOpen(true);
-                }}
-                className="min-h-[40px] px-3 py-1.5 bg-[#E3F2FD] hover:bg-[#BBDEFB] text-[#0D47A1] border border-[#0D47A1]/40 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0"
-              >
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>Open Step Guide</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setUserTabRole(pendingDrivers.length > 0 ? 'PENDING' : 'DRIVERS');
-                  setActiveTab('users');
-                }}
-                className="min-h-[64px] text-left p-3 rounded-2xl border-2 border-[#0D47A1]/25 hover:border-[#0D47A1] bg-[#F8FAFC] hover:bg-[#E3F2FD]/40 transition-all flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <span className="text-[11px] font-bold text-[#0D47A1]">Step 1 · Review Drivers</span>
-                  <div className="text-xs font-black text-[#0D47A1] mt-0.5 tabular-nums truncate">
-                    {pendingDrivers.length > 0
-                      ? `${pendingDrivers.length} waiting approval`
-                      : `${drivers.length} approved drivers`}
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#0D47A1] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('incidents')}
-                className="min-h-[64px] text-left p-3 rounded-2xl border-2 border-[#0D47A1]/25 hover:border-rose-500 bg-[#F8FAFC] hover:bg-rose-50/40 transition-all flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <span className="text-[11px] font-bold text-rose-700">Step 2 · Check Reports</span>
-                  <div className="text-xs font-black text-rose-800 mt-0.5 tabular-nums truncate">
-                    {incidentTickets.length > 0
-                      ? `${incidentTickets.length} open report${incidentTickets.length > 1 ? 's' : ''}`
-                      : 'All clear right now'}
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-rose-700 shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('stations')}
-                className="min-h-[64px] text-left p-3 rounded-2xl border-2 border-[#0D47A1]/25 hover:border-[#0D47A1] bg-[#F8FAFC] hover:bg-[#E3F2FD]/40 transition-all flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <span className="text-[11px] font-bold text-[#0D47A1]">Step 3 · Manage Stops</span>
-                  <div className="text-xs font-black text-[#0D47A1] mt-0.5 tabular-nums truncate">
-                    {activeBookings.length} active ride{activeBookings.length === 1 ? '' : 's'} now
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#0D47A1] shrink-0" />
-              </button>
-            </div>
-          </div>
-
           {/* Summary Stat Cards Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
             <div
@@ -2139,7 +2160,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 )}
               </div>
               <p className="text-[11px] text-slate-500 font-medium truncate tabular-nums">
-                {customersOnly.length} riders · {drivers.length} drivers
+                {customersOnly.length} users · {drivers.length} drivers
               </p>
             </div>
 
@@ -2247,7 +2268,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               <div className="p-8 text-center text-slate-500 text-xs bg-white rounded-3xl border-2 border-[#0D47A1] space-y-1 shadow-md">
                 <Route className="w-6 h-6 text-[#0D47A1] mx-auto mb-2" />
                 <p className="font-bold text-[#0D47A1]">No Active Rides Right Now</p>
-                <p className="text-xs text-slate-500 font-medium">New rider requests and active shuttle rides will show here.</p>
+                <p className="text-xs text-slate-500 font-medium">New user requests and active shuttle rides will show here.</p>
               </div>
             ) : (
               <div className="grid gap-3 min-w-0">
@@ -2270,7 +2291,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                             ? 'On the Way'
                             : booking.status}
                         </span>
-                        <h3 className="font-black text-sm text-[#0D47A1] mt-1 truncate">Rider: {booking.customerName}</h3>
+                        <h3 className="font-black text-sm text-[#0D47A1] mt-1 truncate">User: {booking.customerName}</h3>
                         <p className="text-xs text-slate-500 font-medium truncate">Driver: {booking.driverName || 'Finding a driver...'}</p>
                       </div>
                       <div className="text-right shrink-0">
@@ -2757,28 +2778,50 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   <span className="px-2 py-0.5 rounded-md bg-[#0D47A1] text-white text-[10px] font-black uppercase tracking-wider">
                     Daily Driver Performance
                   </span>
-                  <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                    {formatDayLabel(todayDayKey)}
-                  </span>
+                  <div className="relative inline-flex items-center">
+                    <select
+                      value={selectedPerformanceDay}
+                      onChange={(e) => setSelectedPerformanceDay(e.target.value)}
+                      aria-label="Select performance date"
+                      title="Select date to view daily completed trips"
+                      className="appearance-none cursor-pointer text-[11px] font-extrabold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 pl-2.5 pr-6 py-0.5 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-400 transition-colors"
+                    >
+                      {availablePerformanceDays.map((dayKey) => {
+                        const tripCount = completedCountByDay[dayKey] || 0;
+                        return (
+                          <option key={dayKey} value={dayKey}>
+                            {formatDayLabel(dayKey)}
+                            {tripCount > 0 ? ` (${tripCount} trip${tripCount === 1 ? '' : 's'})` : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-emerald-700 pointer-events-none absolute right-1.5" />
+                  </div>
+                  {selectedPerformanceDay !== todayDayKey && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPerformanceDay(todayDayKey)}
+                      className="text-[10px] font-black text-[#0D47A1] bg-[#E3F2FD] hover:bg-[#BBDEFB] px-2 py-0.5 rounded-md border border-[#0D47A1]/30 transition-colors"
+                    >
+                      Back to Today
+                    </button>
+                  )}
                 </div>
                 <h3 className="text-sm sm:text-base font-black text-[#0D47A1] mt-1">
                   Total Trips of Driver Per Day &amp; Completed Trips Overview
                 </h3>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  Tap any driver card below to inspect their full day-by-day trip count and completed trip history.
+                  Select a date above or tap any driver card below to inspect their day-by-day trip count and completed trip history.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <div className="px-3 py-2 rounded-2xl bg-[#E3F2FD] border border-[#0D47A1]/30 text-center flex-1 sm:flex-initial">
                   <span className="text-[9px] font-black uppercase text-[#0D47A1]/80 block">
-                    Trips Completed Today
+                    {selectedPerformanceDay === todayDayKey ? 'Trips Completed Today' : 'Completed on Selected Day'}
                   </span>
                   <span className="text-lg font-black text-[#0D47A1] font-mono">
-                    {
-                      completedBookings.filter(
-                        (b) => getDayKey(b.completedAt || b.createdAt) === todayDayKey
-                      ).length
-                    }
+                    {completedCountByDay[selectedPerformanceDay] || 0}
                   </span>
                 </div>
                 <div className="px-3 py-2 rounded-2xl bg-emerald-50 border border-emerald-300 text-center flex-1 sm:flex-initial">
@@ -2801,11 +2844,17 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 {drivers
                   .filter((d) => d.accountStatus === 'APPROVED')
                   .map((dr) => {
-                    const stats = getDriverTripStats(dr.uid);
+                    const stats = getDriverTripStats(dr.uid, selectedPerformanceDay);
+                    const isTodaySelected = selectedPerformanceDay === todayDayKey;
                     return (
                       <div
                         key={dr.uid}
-                        onClick={() => setSelectedDriverModal(dr)}
+                        onClick={() => {
+                          setDriverModalDayFilter(
+                            stats.selectedDayTripsCount > 0 ? selectedPerformanceDay : 'ALL'
+                          );
+                          setSelectedDriverModal(dr);
+                        }}
                         className="p-3.5 rounded-2xl bg-[#F8FAFC] hover:bg-[#E3F2FD]/50 border-2 border-[#0D47A1]/30 hover:border-[#0D47A1] transition-all cursor-pointer space-y-2.5 shadow-xs min-w-0 overflow-hidden"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -2838,13 +2887,13 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                         <div className="grid grid-cols-2 gap-2">
                           <div className="bg-white border border-blue-200 rounded-xl p-2.5 text-center">
                             <span className="text-[9px] font-black uppercase text-slate-500 block">
-                              Trips Today
+                              {isTodaySelected ? 'Trips Today' : 'Trips on Day'}
                             </span>
                             <span className="text-xl font-black text-[#0D47A1] font-mono leading-tight">
-                              {stats.todayTripsCount}
+                              {stats.selectedDayTripsCount}
                             </span>
                             <span className="text-[10px] font-bold text-blue-700 block">
-                              👥 {stats.todayPassengersCount} Pax Today
+                              👥 {stats.selectedDayPassengersCount} {isTodaySelected ? 'Pax Today' : 'Pax'}
                             </span>
                           </div>
                           <div className="bg-white border border-emerald-200 rounded-xl p-2.5 text-center">
@@ -2866,14 +2915,27 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                               Recent Trips Per Day:
                             </span>
                             <div className="flex flex-wrap gap-1">
-                              {stats.dailyBreakdown.slice(0, 3).map((day) => (
-                                <span
-                                  key={day.dayKey}
-                                  className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700"
-                                >
-                                  {day.label}: <strong className="text-[#0D47A1]">{day.tripsCount} trip{day.tripsCount === 1 ? '' : 's'}</strong> ({day.passengersCount} pax)
-                                </span>
-                              ))}
+                              {stats.dailyBreakdown.slice(0, 4).map((day) => {
+                                const isActiveDay = day.dayKey === selectedPerformanceDay;
+                                return (
+                                  <button
+                                    key={day.dayKey}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedPerformanceDay(day.dayKey);
+                                    }}
+                                    title={`View ${day.label} trips`}
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition-colors ${
+                                      isActiveDay
+                                        ? 'bg-[#0D47A1] text-white border-[#0D47A1]'
+                                        : 'bg-white border-slate-200 text-slate-700 hover:border-[#0D47A1]/50'
+                                    }`}
+                                  >
+                                    {day.label}: <strong className={isActiveDay ? 'text-white' : 'text-[#0D47A1]'}>{day.tripsCount} trip{day.tripsCount === 1 ? '' : 's'}</strong> ({day.passengersCount} pax)
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
@@ -2898,6 +2960,18 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+              <button
+                type="button"
+                onClick={() => setFilterRidesByPerformanceDay((prev) => !prev)}
+                className={`px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl font-black text-[10px] sm:text-[11px] uppercase tracking-wider transition-colors ${
+                  filterRidesByPerformanceDay
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-white text-emerald-700 border border-emerald-300 hover:bg-emerald-50'
+                }`}
+                title="Toggle filtering trip records below by the selected date above"
+              >
+                {filterRidesByPerformanceDay ? `Date: ${formatDayLabel(selectedPerformanceDay)}` : 'All Dates'}
+              </button>
               {['ALL', 'ACTIVE', 'COMPLETED', 'CANCELLED'].map((st) => (
                 <button
                   key={st}
@@ -3324,6 +3398,29 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               </button>
             </div>
           </div>
+
+          {/* CARD 6: ADMINISTRATOR SESSION & SIGN OUT */}
+          <div className="bg-white border-2 border-[#0D47A1] rounded-3xl p-5 space-y-3 shadow-xl">
+            <div className="flex items-center gap-2">
+              <LogOut className="w-5 h-5 text-rose-600 shrink-0" />
+              <div>
+                <h3 className="font-black text-sm text-[#0D47A1]">Administrator Session</h3>
+                <p className="text-[10px] text-slate-500 font-medium">
+                  Sign out of the E-Shuttle Administrator account on this device
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={logout}
+              className="w-full py-3.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border-2 border-rose-300 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 active:scale-95 transition-all"
+              title="Sign out of administrator session"
+            >
+              <LogOut className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>Sign Out</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -3356,12 +3453,31 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
             {/* Scrollable Body */}
             <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-3">
+              {selectedCustomer.accountStatus === 'SUSPENDED' && (
+                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 space-y-1 text-xs">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-rose-700">
+                    Account Currently Suspended
+                  </div>
+                  {selectedCustomer.suspensionReason && (
+                    <p className="text-rose-900 font-bold break-words">
+                      Reason: {selectedCustomer.suspensionReason}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-rose-700 font-medium">
+                    Expiry:{' '}
+                    {selectedCustomer.suspendedUntil
+                      ? new Date(selectedCustomer.suspendedUntil).toLocaleString()
+                      : 'Permanent (Until lifted)'}
+                  </p>
+                </div>
+              )}
+
               <div className="text-xs font-bold text-slate-500 tabular-nums">
                 Ride History ({allBookings.filter((b) => b.customerId === selectedCustomer.uid).length} Trips)
               </div>
 
               {allBookings.filter((b) => b.customerId === selectedCustomer.uid).length === 0 ? (
-                <p className="text-xs text-slate-500">No trips recorded for this rider yet.</p>
+                <p className="text-xs text-slate-500">No trips recorded for this user yet.</p>
               ) : (
                 <div className="space-y-2">
                   {allBookings
@@ -3424,7 +3540,10 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setSuspendModalData({ type: 'customer', id: selectedCustomer.uid, name: selectedCustomer.fullName })}
+                    onClick={() => {
+                      setSuspensionReason('');
+                      setSuspendModalData({ type: 'customer', id: selectedCustomer.uid, name: selectedCustomer.fullName });
+                    }}
                     title="Suspend user account"
                     className="min-h-[44px] px-3.5 py-2 bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 font-bold text-xs rounded-xl"
                   >
@@ -3466,6 +3585,25 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
 
             {/* Single Scrollable Body (Specs + License/OCR + Ride History) */}
             <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-3.5 space-y-3.5">
+              {selectedDriverModal.accountStatus === 'SUSPENDED' && (
+                <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 space-y-1 text-xs">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-rose-700">
+                    Driver Account Suspended
+                  </div>
+                  {selectedDriverModal.suspensionReason && (
+                    <p className="text-rose-900 font-bold break-words">
+                      Reason: {selectedDriverModal.suspensionReason}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-rose-700 font-medium">
+                    Expiry:{' '}
+                    {selectedDriverModal.suspendedUntil
+                      ? new Date(selectedDriverModal.suspendedUntil).toLocaleString()
+                      : 'Permanent (Until lifted)'}
+                  </p>
+                </div>
+              )}
+
               {/* Driver Specs & Area Assignment */}
               <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#F8FAFC] p-3 rounded-2xl border border-[#0D47A1]/30">
                 <div className="min-w-0">
@@ -3672,31 +3810,95 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
               </div>
 
               {/* Completed Rides History */}
-              <div className="space-y-2.5 pt-1">
-                <div className="text-xs font-bold text-slate-500 tabular-nums">
-                  Completed Trips ({allBookings.filter((b) => b.driverId === selectedDriverModal.uid).length})
-                </div>
+              {(() => {
+                const driverStats = getDriverTripStats(selectedDriverModal.uid, selectedPerformanceDay);
+                const visibleTrips =
+                  driverModalDayFilter === 'ALL'
+                    ? driverStats.completedTrips
+                    : driverStats.completedTrips.filter(
+                        (b) => getDayKey(b.completedAt || b.createdAt) === driverModalDayFilter
+                      );
+                return (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-bold text-slate-500 tabular-nums">
+                        Completed Trips ({visibleTrips.length})
+                      </div>
+                      {driverStats.dailyBreakdown.length > 0 && (
+                        <select
+                          value={driverModalDayFilter}
+                          onChange={(e) => setDriverModalDayFilter(e.target.value)}
+                          aria-label="Filter driver completed trips by day"
+                          className="text-[11px] font-bold text-[#0D47A1] bg-[#E3F2FD] border border-[#0D47A1]/30 rounded-lg px-2 py-1 focus:outline-none"
+                        >
+                          <option value="ALL">All Days ({driverStats.completedTrips.length})</option>
+                          {driverStats.dailyBreakdown.map((day) => (
+                            <option key={day.dayKey} value={day.dayKey}>
+                              {day.label} ({day.tripsCount})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
 
-                {allBookings.filter((b) => b.driverId === selectedDriverModal.uid).length === 0 ? (
-                  <p className="text-xs text-slate-500">No completed trips recorded for this driver yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {allBookings
-                      .filter((b) => b.driverId === selectedDriverModal.uid)
-                      .map((ride) => (
-                        <div key={ride.id} className="bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/30 text-xs space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#0D47A1] truncate">Rider: {ride.customerName}</span>
-                            <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">{formatDate(ride.createdAt)}</span>
+                    {driverStats.dailyBreakdown.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDriverModalDayFilter('ALL')}
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition-colors ${
+                            driverModalDayFilter === 'ALL'
+                              ? 'bg-[#0D47A1] text-white border-[#0D47A1]'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-[#0D47A1]/50'
+                          }`}
+                        >
+                          All ({driverStats.completedTrips.length})
+                        </button>
+                        {driverStats.dailyBreakdown.map((day) => (
+                          <button
+                            key={day.dayKey}
+                            type="button"
+                            onClick={() => setDriverModalDayFilter(day.dayKey)}
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition-colors ${
+                              driverModalDayFilter === day.dayKey
+                                ? 'bg-[#0D47A1] text-white border-[#0D47A1]'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-[#0D47A1]/50'
+                            }`}
+                          >
+                            {day.label}: {day.tripsCount} ({day.passengersCount} pax)
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {visibleTrips.length === 0 ? (
+                      <p className="text-xs text-slate-500">
+                        {driverModalDayFilter === 'ALL'
+                          ? 'No completed trips recorded for this driver yet.'
+                          : `No completed trips on ${formatDayLabel(driverModalDayFilter)}.`}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {visibleTrips.map((ride) => (
+                          <div key={ride.id} className="bg-[#F8FAFC] p-3 rounded-xl border border-[#0D47A1]/30 text-xs space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-[#0D47A1] truncate">
+                                User: {ride.customerName} · {ride.passengerCount || 1} Pax
+                              </span>
+                              <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">
+                                {formatDate(ride.completedAt || ride.createdAt)}
+                              </span>
+                            </div>
+                            <div className="text-slate-600 text-[11px] truncate">
+                              {ride.pickup?.address} → {ride.destination?.address}
+                            </div>
                           </div>
-                          <div className="text-slate-600 text-[11px] truncate">
-                            {ride.pickup?.address} → {ride.destination?.address}
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()}
             </div>
 
             {/* Pinned Footer Actions */}
@@ -3736,11 +3938,25 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 {selectedDriverModal.accountStatus === 'APPROVED' && (
                   <button
                     type="button"
-                    onClick={() => setSuspendModalData({ type: 'driver', id: selectedDriverModal.uid, name: selectedDriverModal.fullName })}
+                    onClick={() => {
+                      setSuspensionReason('');
+                      setSuspendModalData({ type: 'driver', id: selectedDriverModal.uid, name: selectedDriverModal.fullName });
+                    }}
                     title="Suspend driver privileges"
                     className="min-h-[44px] px-3 py-2 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 font-bold text-xs rounded-xl whitespace-nowrap"
                   >
                     Suspend
+                  </button>
+                )}
+
+                {selectedDriverModal.accountStatus === 'SUSPENDED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateDriverStatus(selectedDriverModal.uid, 'APPROVED')}
+                    title="Reactivate suspended driver account"
+                    className="min-h-[44px] px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-sm whitespace-nowrap"
+                  >
+                    Reactivate Account
                   </button>
                 )}
               </div>
@@ -4052,61 +4268,71 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                             </button>
 
                             <button
-                              onClick={async () => {
-                                try {
-                                  if (ticket.reporterRole === 'driver') {
-                                    await updateDoc(doc(db, 'drivers', ticket.reporterId), {
-                                      accountStatus: 'APPROVED',
-                                      suspendedUntil: null,
-                                      updatedAt: serverTimestamp(),
-                                    });
-                                  } else {
-                                    await updateDoc(doc(db, 'users', ticket.reporterId), {
-                                      accountStatus: 'APPROVED',
-                                      suspendedUntil: null,
-                                      updatedAt: serverTimestamp(),
-                                    });
-                                  }
-                                  await updateTicketStatus(
-                                    ticket.id,
-                                    'resolved',
-                                    'Suspension lifted by admin upon appeal review. Investigation session ended.'
-                                  );
-                                  addAppNotification(
-                                    {
-                                      title: `✅ Appeal Approved & Suspension Lifted!`,
-                                      message: `Your suspension appeal (#${ticket.ticketNumber}) was approved by an Administrator. Your account is now active and reinstated.`,
-                                      type: 'account',
-                                      meta: {
-                                        ticketId: ticket.id,
-                                        ticketNumber: ticket.ticketNumber,
-                                        accountStatus: 'APPROVED',
-                                      },
-                                    },
-                                    ticket.reporterId
-                                  );
-                                  logActivity({
-                                    action: 'STATUS_CHANGE',
-                                    actionLabel: 'Suspension Lifted',
-                                    entityType: ticket.reporterRole === 'driver' ? 'DRIVER' : 'USER',
-                                    entityId: ticket.reporterId,
-                                    entityName: ticket.reporterName,
-                                    summary: `Suspension lifted for ${ticket.reporterName} following appeal review`,
-                                    details: { summary: `Admin approved appeal & lifted account suspension` },
-                                    performedBy: {
-                                      uid: currentUser?.uid || 'admin',
-                                      name: userProfile?.fullName || 'Platform Administrator',
-                                      role: 'admin',
-                                    },
-                                    severity: 'success',
-                                  }).catch(() => {});
-                                  toast.success(
-                                    `Suspension lifted for ${ticket.reporterName}. Appeal moved to Resolved & chat session ended.`
-                                  );
-                                } catch (e: any) {
-                                  console.error('Error lifting suspension:', e);
-                                  toast.error(e?.message || 'Failed to lift suspension');
-                                }
+                              onClick={() => {
+                                promptAdminPin({
+                                  title: 'Authorize Account Reactivation',
+                                  actionDescription: `Enter Security PIN to approve appeal and lift suspension for ${ticket.reporterRole} "${ticket.reporterName}".`,
+                                  entityName: `${ticket.reporterName} (${ticket.reporterRole})`,
+                                  severity: 'warning',
+                                  onConfirm: async () => {
+                                    try {
+                                      if (ticket.reporterRole === 'driver') {
+                                        await updateDoc(doc(db, 'drivers', ticket.reporterId), {
+                                          accountStatus: 'APPROVED',
+                                          suspendedUntil: null,
+                                          suspensionReason: null,
+                                          updatedAt: serverTimestamp(),
+                                        });
+                                      } else {
+                                        await updateDoc(doc(db, 'users', ticket.reporterId), {
+                                          accountStatus: 'APPROVED',
+                                          suspendedUntil: null,
+                                          suspensionReason: null,
+                                          updatedAt: serverTimestamp(),
+                                        });
+                                      }
+                                      await updateTicketStatus(
+                                        ticket.id,
+                                        'resolved',
+                                        'Suspension lifted by admin upon appeal review. Investigation session ended.'
+                                      );
+                                      addAppNotification(
+                                        {
+                                          title: `✅ Appeal Approved & Suspension Lifted!`,
+                                          message: `Your suspension appeal (#${ticket.ticketNumber}) was approved by an Administrator. Your account is now active and reinstated.`,
+                                          type: 'account',
+                                          meta: {
+                                            ticketId: ticket.id,
+                                            ticketNumber: ticket.ticketNumber,
+                                            accountStatus: 'APPROVED',
+                                          },
+                                        },
+                                        ticket.reporterId
+                                      );
+                                      logActivity({
+                                        action: 'STATUS_CHANGE',
+                                        actionLabel: 'Suspension Lifted',
+                                        entityType: ticket.reporterRole === 'driver' ? 'DRIVER' : 'USER',
+                                        entityId: ticket.reporterId,
+                                        entityName: ticket.reporterName,
+                                        summary: `Suspension lifted for ${ticket.reporterName} following appeal review`,
+                                        details: { summary: `Admin approved appeal & lifted account suspension` },
+                                        performedBy: {
+                                          uid: currentUser?.uid || 'admin',
+                                          name: userProfile?.fullName || 'Platform Administrator',
+                                          role: 'admin',
+                                        },
+                                        severity: 'success',
+                                      }).catch(() => {});
+                                      toast.success(
+                                        `Suspension lifted for ${ticket.reporterName}. Appeal moved to Resolved & chat session ended.`
+                                      );
+                                    } catch (e: any) {
+                                      console.error('Error lifting suspension:', e);
+                                      toast.error(e?.message || 'Failed to lift suspension');
+                                    }
+                                  },
+                                });
                               }}
                               className="px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-500 font-black text-xs rounded-xl shadow flex items-center gap-1 active:scale-95 transition-transform"
                             >
@@ -4597,81 +4823,123 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* Admin Warning Dialog Modal */}
-      {adminWarningModal && (
-        <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in select-none">
-          <div className="bg-white border-2 border-amber-500 rounded-3xl p-5 w-full max-w-md shadow-2xl space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-                <AlertOctagon className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-slate-900">Issue Official Warning</h3>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Target: {adminWarningModal.ticket.reporterName} ({adminWarningModal.ticket.reporterRole})
-                </p>
-              </div>
-            </div>
+      {adminWarningModal && (() => {
+        const autoTarget = resolveReportedTarget(adminWarningModal.ticket);
+        const chosenDriver = !autoTarget
+          ? drivers.find((d) => d.uid === adminWarningModal.selectedTargetId)
+          : null;
+        const effectiveTarget = autoTarget
+          || (chosenDriver ? { id: chosenDriver.uid, name: chosenDriver.fullName, role: 'driver' as const } : null);
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-black text-slate-700 block">
-                Warning Notice / Violation Reason *
-              </label>
-              <textarea
-                rows={3}
-                required
-                placeholder="State clear reason for this official warning..."
-                value={adminWarningModal.reason}
-                onChange={(e) =>
-                  setAdminWarningModal({
-                    ...adminWarningModal,
-                    reason: e.target.value,
-                  })
-                }
-                className="w-full bg-slate-50 border border-slate-300 rounded-2xl p-3 text-xs text-slate-800 font-medium focus:outline-none focus:border-amber-500"
-              />
-            </div>
+        return (
+          <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in select-none">
+            <div className="bg-white border-2 border-amber-500 rounded-3xl p-5 w-full max-w-md shadow-2xl space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                  <AlertOctagon className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-slate-900">Issue Official Warning</h3>
+                  {effectiveTarget ? (
+                    <p className="text-[11px] text-slate-600 font-semibold truncate">
+                      Reported {effectiveTarget.role === 'driver' ? 'Driver' : 'User'}:{' '}
+                      <span className="text-[#0D47A1] font-black">{effectiveTarget.name}</span>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-amber-700 font-bold">
+                      Select the reported driver (Reporter {adminWarningModal.ticket.reporterName} will not be warned)
+                    </p>
+                  )}
+                </div>
+              </div>
 
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setAdminWarningModal(null)}
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!adminWarningModal.reason.trim() || isSubmittingAdminWarning}
-                onClick={async () => {
-                  setIsSubmittingAdminWarning(true);
-                  try {
-                    await issueTicketWarning({
-                      ticketId: adminWarningModal.ticket.id,
-                      targetUserId: adminWarningModal.ticket.reporterId,
-                      targetRole: adminWarningModal.ticket.reporterRole === 'driver' ? 'driver' : 'customer',
-                      targetName: adminWarningModal.ticket.reporterName,
-                      warningReason: adminWarningModal.reason.trim(),
-                      adminUser: {
-                        uid: currentUser?.uid || 'admin',
-                        name: userProfile?.fullName || 'Platform Administrator',
-                      },
-                    });
-                    toast.success(`Official warning issued to ${adminWarningModal.ticket.reporterName}!`);
-                    setAdminWarningModal(null);
-                  } catch (err) {
-                    toast.error('Failed to issue warning.');
-                  } finally {
-                    setIsSubmittingAdminWarning(false);
+              {!autoTarget && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-700 block">
+                    Select Reported Driver *
+                  </label>
+                  <select
+                    value={adminWarningModal.selectedTargetId}
+                    onChange={(e) =>
+                      setAdminWarningModal({
+                        ...adminWarningModal,
+                        selectedTargetId: e.target.value,
+                      })
+                    }
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-[#0D47A1] focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="">-- Choose Reported Driver --</option>
+                    {drivers.map((drv) => (
+                      <option key={drv.uid} value={drv.uid}>
+                        {drv.fullName} {drv.vehicleInfo ? `(${sanitizeVehicleInfo(drv.vehicleInfo)})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-black text-slate-700 block">
+                  Warning Notice / Violation Reason *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="State clear reason for this official warning..."
+                  value={adminWarningModal.reason}
+                  onChange={(e) =>
+                    setAdminWarningModal({
+                      ...adminWarningModal,
+                      reason: e.target.value,
+                    })
                   }
-                }}
-                className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-black text-xs rounded-xl shadow transition-all"
-              >
-                {isSubmittingAdminWarning ? 'Sending Notice...' : 'Send Warning'}
-              </button>
+                  className="w-full bg-slate-50 border border-slate-300 rounded-2xl p-3 text-xs text-slate-800 font-medium focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setAdminWarningModal(null)}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!effectiveTarget || !adminWarningModal.reason.trim() || isSubmittingAdminWarning}
+                  onClick={async () => {
+                    if (!effectiveTarget) return;
+                    setIsSubmittingAdminWarning(true);
+                    try {
+                      await issueTicketWarning({
+                        ticketId: adminWarningModal.ticket.id,
+                        targetUserId: effectiveTarget.id,
+                        targetRole: effectiveTarget.role,
+                        targetName: effectiveTarget.name,
+                        warningReason: adminWarningModal.reason.trim(),
+                        adminUser: {
+                          uid: currentUser?.uid || 'admin',
+                          name: userProfile?.fullName || 'Platform Administrator',
+                        },
+                      });
+                      toast.success(`Official warning issued to ${effectiveTarget.name}!`);
+                      setAdminWarningModal(null);
+                    } catch (err) {
+                      toast.error('Failed to issue warning.');
+                    } finally {
+                      setIsSubmittingAdminWarning(false);
+                    }
+                  }}
+                  className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-black text-xs rounded-xl shadow transition-all"
+                >
+                  {isSubmittingAdminWarning ? 'Sending Notice...' : 'Send Warning'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Admin Resolution & Dismissal Modal with Optional Note */}
       {adminResolutionModal && (
@@ -4765,14 +5033,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       {/* =========================================================================
           VIEW 7: ACTIVITY AUDIT LOGS & CRUD BACKTRACKING
          ========================================================================= */}
-      {(currentTab === 'logs' || currentTab === 'audit') && (
-        <ActivityLogsView
-          onOpenTutorial={() => {
-            setTutorialInitialStep(4);
-            setIsTutorialOpen(true);
-          }}
-        />
-      )}
+      {(currentTab === 'logs' || currentTab === 'audit') && <ActivityLogsView />}
 
       {/* Bottom Clearance Spacer for Fixed Navigation Bar */}
       <div className="h-32 w-full shrink-0" />
@@ -5160,7 +5421,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
               <p className="text-[11px] text-rose-700 font-medium">
-                This record will be permanently purged from the database, and this deletion event will be recorded in the system audit logs.
+                This record will be permanently deleted from the database, and this deletion event will be recorded in the system audit logs.
               </p>
             </div>
 
@@ -5190,25 +5451,52 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
       {/* MODAL: SUSPENSION OPTIONS & ACTION PIN */}
       {suspendModalData && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white border-2 border-rose-500 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 text-slate-800">
+          <div className="bg-white border-2 border-rose-500 rounded-3xl p-5 sm:p-6 max-w-md w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4 text-slate-800">
             <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
               <div className="w-10 h-10 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center shrink-0">
                 <Ban className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-sm font-black text-rose-700 uppercase tracking-wide">
-                  Suspend {suspendModalData.type.toUpperCase()} Account
+                  Suspend {suspendModalData.type === 'customer' ? 'USER' : suspendModalData.type.toUpperCase()} Account
                 </h3>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  Set temporary suspension duration & authorize
+                  Set duration, suspension reason & authorize
                 </p>
               </div>
             </div>
 
             <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 space-y-3 text-xs text-rose-900">
-              <div className="font-bold text-slate-800">
-                Suspending: <span className="text-[#0D47A1] font-black">{suspendModalData.name}</span>
-              </div>
+              {suspendModalData.id ? (
+                <div className="font-bold text-slate-800">
+                  Suspending: <span className="text-[#0D47A1] font-black">{suspendModalData.name}</span>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black uppercase text-rose-700 block">
+                    Select Reported Driver *
+                  </label>
+                  <select
+                    value={suspendModalData.id}
+                    onChange={(e) => {
+                      const drv = drivers.find((d) => d.uid === e.target.value);
+                      setSuspendModalData({
+                        type: 'driver',
+                        id: drv?.uid || '',
+                        name: drv?.fullName || '',
+                      });
+                    }}
+                    className="w-full bg-white border border-rose-300 rounded-xl p-2 text-xs font-bold text-[#0D47A1] focus:outline-none focus:border-rose-500"
+                  >
+                    <option value="">-- Choose Reported Driver --</option>
+                    {drivers.map((drv) => (
+                      <option key={drv.uid} value={drv.uid}>
+                        {drv.fullName} {drv.vehicleInfo ? `(${sanitizeVehicleInfo(drv.vehicleInfo)})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-[10px] font-black uppercase text-rose-700 block">Select Suspension Duration</label>
@@ -5254,14 +5542,49 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   <label className="text-[10px] font-black uppercase text-rose-700 block">Custom Suspension Days (or 0 for Permanent)</label>
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     max="365"
                     value={customSuspensionDays}
-                    onChange={(e) => setCustomSuspensionDays(parseInt(e.target.value) || 1)}
+                    onChange={(e) => setCustomSuspensionDays(Math.max(0, parseInt(e.target.value) || 0))}
                     className="w-full bg-white border border-rose-300 rounded-xl p-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-rose-500"
                   />
                 </div>
               )}
+
+              <div className="space-y-1.5 pt-1">
+                <label className="text-[10px] font-black uppercase text-rose-700 block">
+                  Reason for Suspension *
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    'Safety or conduct violation',
+                    'Repeated trip cancellations',
+                    'Invalid / expired documents',
+                    'Policy or fare violation',
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSuspensionReason(preset)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                        suspensionReason === preset
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-white text-rose-800 border-rose-200 hover:bg-rose-100'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={3}
+                  required
+                  value={suspensionReason}
+                  onChange={(e) => setSuspensionReason(e.target.value)}
+                  placeholder="Specify the exact reason for suspension (this will be shown to the user/driver)..."
+                  className="w-full bg-white border border-rose-300 rounded-xl p-2.5 text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-rose-500 resize-none"
+                />
+              </div>
 
               <p className="text-[11px] text-rose-700 font-medium">
                 During suspension, this account will be strictly prohibited from booking or dispatching rides until the suspension term expires and is lifted.
@@ -5271,15 +5594,19 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setSuspendModalData(null)}
+                onClick={() => {
+                  setSuspendModalData(null);
+                  setSuspensionReason('');
+                }}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                disabled={!suspendModalData.id || !suspensionReason.trim()}
                 onClick={handleConfirmSuspension}
-                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-black text-xs rounded-xl uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
               >
                 <Ban className="w-4 h-4" />
                 <span>Authorize & Suspend</span>
@@ -5650,6 +5977,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                     type="button"
                     onClick={() => {
                       setManagingAccount(null);
+                      setDriverModalDayFilter('ALL');
                       setSelectedDriverModal(dr);
                     }}
                     className="h-11 px-3 bg-white border-2 border-[#0D47A1] hover:bg-[#E3F2FD] text-[#0D47A1] rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
@@ -5698,6 +6026,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                         type="button"
                         onClick={() => {
                           setManagingAccount(null);
+                          setSuspensionReason('');
                           setSuspendModalData({ type: 'driver', id: dr.uid, name: dr.fullName });
                         }}
                         className="flex-1 h-11 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
@@ -5851,6 +6180,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => {
                         setManagingAccount(null);
+                        setSuspensionReason('');
                         setSuspendModalData({ type: 'customer', id: cust.uid, name: cust.fullName });
                       }}
                       className="flex-1 h-11 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
@@ -5965,6 +6295,7 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
         const ticket = incidentTickets.find((t) => t.id === managingTicketId);
         if (!ticket) return null;
         const catInfo = INCIDENT_CATEGORIES[ticket.category] || INCIDENT_CATEGORIES.other;
+        const reportedTarget = resolveReportedTarget(ticket);
 
         return (
           <div
@@ -6001,9 +6332,15 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   </div>
                   <h3 className="text-base font-black text-[#0D47A1] leading-snug">{ticket.subject}</h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    Reporter: <strong className="text-[#0D47A1]">{ticket.reporterName}</strong> ({ticket.reporterRole}) ·{' '}
+                    Reporter: <strong className="text-[#0D47A1]">{ticket.reporterName}</strong> ({ticket.reporterRole === 'customer' ? 'user' : ticket.reporterRole}) ·{' '}
                     {new Date(ticket.createdAt).toLocaleString()}
                   </p>
+                  {reportedTarget && (
+                    <p className="text-xs text-rose-700 font-bold">
+                      Reported {reportedTarget.role === 'driver' ? 'Driver' : 'User'}:{' '}
+                      <strong className="text-rose-900">{reportedTarget.name}</strong>
+                    </p>
+                  )}
                 </div>
 
                 <button
@@ -6119,28 +6456,33 @@ const AdminDashboardContent: React.FC<AdminDashboardProps> = ({
                   type="button"
                   onClick={() => {
                     setManagingTicketId(null);
-                    setAdminWarningModal({ ticket, reason: '' });
+                    setAdminWarningModal({
+                      ticket,
+                      reason: '',
+                      selectedTargetId: reportedTarget?.id || '',
+                    });
                   }}
                   className="h-11 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5"
                 >
                   <AlertOctagon className="w-4 h-4 text-amber-600" />
-                  <span>Issue Warning</span>
+                  <span>{reportedTarget ? `Warn ${reportedTarget.role === 'driver' ? 'Driver' : 'User'}` : 'Warn Driver'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => {
                     setManagingTicketId(null);
+                    setSuspensionReason(`Incident #${ticket.ticketNumber}: ${ticket.subject}`);
                     setSuspendModalData({
-                      type: ticket.reporterRole === 'driver' ? 'driver' : 'customer',
-                      id: ticket.reporterId,
-                      name: ticket.reporterName,
+                      type: reportedTarget?.role || 'driver',
+                      id: reportedTarget?.id || '',
+                      name: reportedTarget?.name || '',
                     });
                   }}
                   className="h-11 px-3 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 rounded-xl text-xs font-black flex items-center justify-center gap-1.5"
                 >
                   <Ban className="w-4 h-4 text-rose-600" />
-                  <span>Suspend {ticket.reporterRole === 'driver' ? 'Driver' : 'User'}</span>
+                  <span>{reportedTarget ? `Suspend ${reportedTarget.role === 'driver' ? 'Driver' : 'User'}` : 'Suspend Driver'}</span>
                 </button>
 
                 <div className="grid grid-cols-2 gap-2">

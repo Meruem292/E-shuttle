@@ -390,16 +390,12 @@ export const MapView: React.FC<MapViewProps> = ({
           ? 'border-purple-400 ring-2 ring-purple-500 bg-purple-700'
           : 'border-white bg-[#0D47A1]';
 
-        const allowsPickup = st.allowedType !== 'dropoff_only' && st.allowPickup !== false;
-        const allowsDropoff = st.allowedType !== 'pickup_only' && st.allowDropoff !== false;
-
         const stationDivIcon = L.divIcon({
           className: 'custom-station-pin',
           html: `
             <div class="flex items-center gap-1.5 ${pinBorder} text-white font-black text-[9px] px-2.5 py-1 rounded-full border-2 shadow-lg uppercase tracking-wider whitespace-nowrap cursor-pointer hover:scale-105 transition-transform">
-              <span class="w-1.5 h-1.5 ${allowsDropoff && !allowsPickup ? 'bg-amber-300' : 'bg-emerald-400'} rounded-full"></span>
+              <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full"></span>
               <span>${st.name}</span>
-              ${allowsDropoff && !allowsPickup ? '<span class="text-[8px] bg-amber-400/30 px-1 rounded">Drop</span>' : ''}
             </div>
           `,
           iconSize: [120, 24],
@@ -409,7 +405,7 @@ export const MapView: React.FC<MapViewProps> = ({
         const stMarker = L.marker([st.latitude, st.longitude], { icon: stationDivIcon });
 
         stMarker.on('click', (e) => {
-          if (isSelectingLocationRef.current === 'destination' && allowsDropoff) {
+          if (isSelectingLocationRef.current === 'destination') {
             L.DomEvent.stopPropagation(e);
             if (onStationTagRef.current) {
               onStationTagRef.current(st, 'destination');
@@ -418,7 +414,7 @@ export const MapView: React.FC<MapViewProps> = ({
             }
             return;
           }
-          if (isSelectingLocationRef.current === 'pickup' && allowsPickup) {
+          if (isSelectingLocationRef.current === 'pickup') {
             L.DomEvent.stopPropagation(e);
             if (onStationTagRef.current) {
               onStationTagRef.current(st, 'pickup');
@@ -437,39 +433,24 @@ export const MapView: React.FC<MapViewProps> = ({
                   <span class="w-2 h-2 rounded-full ${st.isActive ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
                   <b class="text-xs text-[#0D47A1] font-black">${st.name}</b>
                 </div>
-                <span class="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-100 text-[#0D47A1]">
-                  ${!allowsPickup && allowsDropoff ? 'Drop-off Only' : allowsPickup && !allowsDropoff ? 'Pick-up Only' : 'Pick & Drop'}
-                </span>
               </div>
               <p class="text-[10px] text-slate-600 mt-0.5">${st.address}</p>
               <div class="text-[9px] text-[#0D47A1] font-bold mt-1">Catchment Radius: ${st.radiusMeters || 200}m</div>
               ${st.description ? `<p class="text-[9px] text-slate-500 italic mt-0.5">${st.description}</p>` : ''}
             </div>
             <div class="flex items-center gap-1.5 pt-1 border-t border-slate-200">
-              ${
-                allowsPickup
-                  ? `
-                <button
-                  onclick="window.__tagStationHelper && window.__tagStationHelper('${st.id}', 'pickup')"
-                  class="flex-1 py-1.5 px-2 bg-[#2196F3] hover:bg-[#1E88E5] text-white rounded-lg text-[9px] font-black uppercase tracking-wider shadow-sm cursor-pointer text-center"
-                >
-                  Set Pick-up
-                </button>
-              `
-                  : ''
-              }
-              ${
-                allowsDropoff
-                  ? `
-                <button
-                  onclick="window.__tagStationHelper && window.__tagStationHelper('${st.id}', 'destination')"
-                  class="flex-1 py-1.5 px-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-lg text-[9px] font-black uppercase tracking-wider shadow-sm cursor-pointer text-center"
-                >
-                  Set Drop-off
-                </button>
-              `
-                  : ''
-              }
+              <button
+                onclick="window.__tagStationHelper && window.__tagStationHelper('${st.id}', 'pickup')"
+                class="flex-1 py-1.5 px-2 bg-[#2196F3] hover:bg-[#1E88E5] text-white rounded-lg text-[9px] font-black uppercase tracking-wider shadow-sm cursor-pointer text-center"
+              >
+                Set Pick-up
+              </button>
+              <button
+                onclick="window.__tagStationHelper && window.__tagStationHelper('${st.id}', 'destination')"
+                class="flex-1 py-1.5 px-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-lg text-[9px] font-black uppercase tracking-wider shadow-sm cursor-pointer text-center"
+              >
+                Set Drop-off
+              </button>
             </div>
           </div>
         `;
@@ -480,7 +461,7 @@ export const MapView: React.FC<MapViewProps> = ({
         L.circle([st.latitude, st.longitude], {
           radius: st.radiusMeters || 200,
           color: '#0D47A1',
-          fillColor: allowsDropoff && !allowsPickup ? '#9C27B0' : '#2196F3',
+          fillColor: '#2196F3',
           fillOpacity: 0.08,
           weight: 1,
           dashArray: '3, 3',
@@ -624,7 +605,7 @@ export const MapView: React.FC<MapViewProps> = ({
             </div>
             ${
               navigationMode
-                ? '<span class="mt-0.5 bg-[#0D47A1] text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-md shadow-md whitespace-nowrap">RIDER GPS</span>'
+                ? '<span class="mt-0.5 bg-[#0D47A1] text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-md shadow-md whitespace-nowrap">USER GPS</span>'
                 : ''
             }
           </div>
@@ -639,7 +620,7 @@ export const MapView: React.FC<MapViewProps> = ({
       })
         .bindPopup(
           navigationMode
-            ? '<b>Rider Live Phone GPS</b><br/>Real-time rider location'
+            ? '<b>User Live Phone GPS</b><br/>Real-time user location'
             : '<b>Your Live Phone GPS</b>'
         )
         .addTo(map);

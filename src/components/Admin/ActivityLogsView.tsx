@@ -39,16 +39,11 @@ import {
   Activity,
   UserCheck,
   Key,
-  BookOpen,
 } from 'lucide-react';
 import { useAdminPin } from '../../contexts/AdminPinContext';
 import { useToast } from '../../contexts/ToastContext';
 
-interface ActivityLogsViewProps {
-  onOpenTutorial?: () => void;
-}
-
-export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutorial }) => {
+export const ActivityLogsView: React.FC = () => {
   const { promptAdminPin } = useAdminPin();
   const toast = useToast();
   const [logs, setLogs] = useState<ActivityLog[]>([]);
@@ -147,15 +142,15 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
   // Clear confirmation handler (Protected by Secret PIN)
   const handleConfirmClear = () => {
     promptAdminPin({
-      title: 'Authorize Purge Activity Audit Trail',
-      actionDescription: 'Enter Secret PIN to permanently wipe all stored activity and audit logs from database',
+      title: 'Authorize Delete Activity Audit Trail',
+      actionDescription: 'Enter Secret PIN to permanently delete all stored activity and audit logs from database',
       severity: 'danger',
       onConfirm: async () => {
         setClearing(true);
         try {
           await clearAllActivityLogs();
           setShowClearConfirm(false);
-          toast.success('Activity audit trail permanently purged.');
+          toast.success('Activity audit trail permanently deleted.');
         } catch (err: any) {
           console.error('Failed to clear logs:', err);
           toast.error(err?.message || 'Failed to clear activity logs.');
@@ -266,12 +261,12 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
             <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-rose-700">{stats.deletes}</div>
-          <p className="text-[10px] text-rose-600 font-medium">Purges & removals</p>
+          <p className="text-[10px] text-rose-600 font-medium">Deletions & removals</p>
         </div>
 
         <div className="bg-white border-2 border-violet-500 rounded-2xl p-3 sm:p-4 space-y-1 shadow-md min-w-0 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between gap-1 text-violet-700">
-            <span className="text-[10px] uppercase font-bold tracking-wider truncate">Auth & Security</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider truncate">Authentication</span>
             <Shield className="w-4 h-4 text-violet-600 shrink-0" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-violet-700">{stats.auths}</div>
@@ -303,16 +298,6 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {onOpenTutorial && (
-              <button
-                onClick={onOpenTutorial}
-                className="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 rounded-xl text-xs font-black flex items-center gap-1.5 active:scale-95 transition-all shadow-sm"
-                title="Open simple walkthrough: How to use E-Shuttle"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-slate-900" />
-                <span>How to Use</span>
-              </button>
-            )}
 
             <button
               onClick={() => {
@@ -343,10 +328,10 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
             <button
               onClick={() => setShowClearConfirm(true)}
               className="px-3 py-2 bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-all shadow-sm"
-              title="Purge activity logs"
+              title="Delete activity logs"
             >
               <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-              <span>Purge Cache</span>
+              <span>Delete Logs</span>
             </button>
           </div>
         </div>
@@ -385,10 +370,10 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
             <option value="ALL">All Actions</option>
             <option value="CREATE">➕ Create / Register</option>
             <option value="UPDATE">✏️ Update / Modify</option>
-            <option value="DELETE">🗑️ Delete / Purge</option>
+            <option value="DELETE">🗑️ Delete</option>
             <option value="STATUS_CHANGE">🔄 Status Change</option>
             <option value="SETTINGS_UPDATE">⚙️ Settings Update</option>
-            <option value="AUTH">🔐 Auth Events</option>
+            <option value="AUTH">🔐 Authentication Events</option>
           </select>
 
           {/* Severity Selector */}
@@ -723,7 +708,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
       )}
 
       {/* =========================================================================
-          CONFIRM PURGE LOGS MODAL
+          CONFIRM DELETE LOGS MODAL
          ========================================================================= */}
       {showClearConfirm && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -733,13 +718,13 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="font-black text-slate-900 text-base">Purge Activity Audit Logs?</h4>
+                <h4 className="font-black text-slate-900 text-base">Delete Activity Audit Logs?</h4>
                 <p className="text-xs text-slate-500">This will clear historical logs from your view.</p>
               </div>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Are you sure you want to clear historical audit logs? An entry recording this purge operation will be automatically logged to maintain accountability and compliance.
+              Are you sure you want to delete historical audit logs? An entry recording this delete operation will be automatically logged to maintain accountability and compliance.
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -756,7 +741,7 @@ export const ActivityLogsView: React.FC<ActivityLogsViewProps> = ({ onOpenTutori
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm"
               >
                 {clearing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                <span>{clearing ? 'Purging...' : 'Yes, Purge Logs'}</span>
+                <span>{clearing ? 'Deleting...' : 'Yes, Delete Logs'}</span>
               </button>
             </div>
           </div>
@@ -821,10 +806,10 @@ export class ActivityLogsErrorBoundary extends Component<ActivityLogsErrorBounda
   }
 }
 
-export default function SafeActivityLogsView(props: ActivityLogsViewProps) {
+export default function SafeActivityLogsView() {
   return (
     <ActivityLogsErrorBoundary>
-      <ActivityLogsView {...props} />
+      <ActivityLogsView />
     </ActivityLogsErrorBoundary>
   );
 }

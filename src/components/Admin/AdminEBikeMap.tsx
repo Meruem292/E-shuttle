@@ -327,19 +327,16 @@ export const AdminEBikeMap: React.FC<AdminEBikeMapProps> = ({
 
     stations.forEach((st) => {
       const isActive = st.isActive !== false;
-      const isDropoffOnly = st.allowedType === 'dropoff_only' || (st.allowDropoff && !st.allowPickup);
 
       const badgeBg = !isActive
         ? 'bg-slate-400 border-slate-200'
-        : isDropoffOnly
-        ? 'bg-purple-700 border-white'
         : 'bg-[#0D47A1] border-white';
 
       const stationIcon = L.divIcon({
         className: 'custom-station-map-icon',
         html: `
           <div class="flex items-center gap-1.5 ${badgeBg} text-white font-black text-[9px] px-2 py-0.5 rounded-full border-2 shadow-lg uppercase tracking-wider whitespace-nowrap cursor-pointer hover:scale-105 transition-transform">
-            <span class="w-1.5 h-1.5 ${isActive ? (isDropoffOnly ? 'bg-amber-300' : 'bg-emerald-400') : 'bg-slate-300'} rounded-full"></span>
+            <span class="w-1.5 h-1.5 ${isActive ? 'bg-emerald-400' : 'bg-slate-300'} rounded-full"></span>
             <span>${st.name}</span>
           </div>
         `,
@@ -360,8 +357,8 @@ export const AdminEBikeMap: React.FC<AdminEBikeMapProps> = ({
       // Catchment radius circle
       L.circle([st.latitude, st.longitude], {
         radius: st.radiusMeters || DEFAULT_STATION_RADIUS_METERS,
-        color: isActive ? (isDropoffOnly ? '#7B1FA2' : '#0D47A1') : '#94A3B8',
-        fillColor: isActive ? (isDropoffOnly ? '#AB47BC' : '#2196F3') : '#CBD5E1',
+        color: isActive ? '#0D47A1' : '#94A3B8',
+        fillColor: isActive ? '#2196F3' : '#CBD5E1',
         fillOpacity: 0.1,
         weight: 1.5,
         dashArray: '3, 3',

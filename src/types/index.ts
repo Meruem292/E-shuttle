@@ -46,6 +46,7 @@ export interface UserProfile {
   photoURL?: string;
   accountStatus: AccountStatus;
   suspendedUntil?: number | null;
+  suspensionReason?: string | null;
   securityQuestion?: string;
   securityAnswer?: string;
   passwordLastChangedAt?: any;
@@ -63,6 +64,7 @@ export interface DriverProfile {
   photoURL?: string;
   accountStatus: AccountStatus;
   suspendedUntil?: number | null;
+  suspensionReason?: string | null;
   availability: DriverAvailability;
   vehicleType: string; // e.g., "E-Shuttle Transit"
   vehicleInfo: string; // e.g., "EcoGlide-X (Plate #EB-9042)"

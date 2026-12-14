@@ -156,7 +156,7 @@ export const PickupNotificationBanner: React.FC<PickupNotificationBannerProps> =
 
               <div className="bg-blue-50 border-2 border-blue-300 rounded-2xl p-3.5 text-center shadow-xs">
                 <p className="text-[11px] font-bold text-[#0D47A1]">
-                  Total Riders
+                  Total Users
                 </p>
                 <div className="flex items-center justify-center gap-1.5 mt-1">
                   <Users className="w-6 h-6 text-[#0D47A1]" />

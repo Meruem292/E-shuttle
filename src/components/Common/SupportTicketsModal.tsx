@@ -37,6 +37,7 @@ import {
   updateTicketStatus,
   getOrCreateTicketChatChannel,
   issueTicketWarning,
+  resolveReportedTarget,
 } from '../../services/ticketService';
 import {
   ChatMessage,
@@ -45,7 +46,7 @@ import {
   markChannelAsRead,
   deduplicateMessages,
 } from '../../services/chatService';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { logActivity } from '../../services/activityLogService';
 
@@ -113,7 +114,29 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
   // Admin Suspend Dialog Modal State
   const [suspendModalOpen, setSuspendModalOpen] = useState<boolean>(false);
   const [suspendDays, setSuspendDays] = useState<number>(3);
+  const [suspendReason, setSuspendReason] = useState<string>('');
   const [isSuspending, setIsSuspending] = useState<boolean>(false);
+  const [driversList, setDriversList] = useState<Array<{ uid: string; fullName: string; vehicleInfo?: string }>>([]);
+  const [selectedReportedDriverId, setSelectedReportedDriverId] = useState<string>('');
+
+  useEffect(() => {
+    if (!isOpen || currentUserRole !== 'admin') return;
+    let active = true;
+    getDocs(collection(db, 'drivers'))
+      .then((snap) => {
+        if (!active) return;
+        const list = snap.docs.map((d) => ({
+          uid: d.id,
+          fullName: (d.data() as any).fullName || 'Driver',
+          vehicleInfo: (d.data() as any).vehicleInfo || '',
+        }));
+        setDriversList(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, currentUserRole]);
 
   // Sync selectedTicketId when initialTicketId changes or modal opens
   useEffect(() => {
@@ -316,25 +339,38 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
     }
   };
 
-  // Issue Official Warning
+  const getEffectiveTarget = (ticket: IncidentTicket) => {
+    const resolved = resolveReportedTarget(ticket);
+    if (resolved) return resolved;
+    const chosen = driversList.find((d) => d.uid === selectedReportedDriverId);
+    return chosen ? { id: chosen.uid, name: chosen.fullName, role: 'driver' as const } : null;
+  };
+
+  // Issue Official Warning (targets reported driver/party, never the reporter)
   const handleIssueWarning = async () => {
     if (!activeTicket || !warningReasonInput.trim() || isIssuingWarning) return;
+    const target = getEffectiveTarget(activeTicket);
+    if (!target) {
+      toast.error('Please select the reported driver to issue a warning.');
+      return;
+    }
     setIsIssuingWarning(true);
     try {
       await issueTicketWarning({
         ticketId: activeTicket.id,
-        targetUserId: activeTicket.reporterId,
-        targetRole: activeTicket.reporterRole === 'driver' ? 'driver' : 'customer',
-        targetName: activeTicket.reporterName,
+        targetUserId: target.id,
+        targetRole: target.role,
+        targetName: target.name,
         warningReason: warningReasonInput.trim(),
         adminUser: {
           uid: currentUserId,
           name: currentUserName,
         },
       });
-      toast.success(`Official warning issued to ${activeTicket.reporterName}!`);
+      toast.success(`Official warning issued to ${target.name}!`);
       setWarningModalOpen(false);
       setWarningReasonInput('');
+      setSelectedReportedDriverId('');
     } catch (e) {
       console.error('Failed to issue warning:', e);
       toast.error('Failed to issue warning.');
@@ -343,36 +379,49 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
     }
   };
 
-  // Direct Account Suspension
+  // Direct Account Suspension (targets reported driver/party, never the reporter)
   const handleDirectSuspension = async () => {
     if (!activeTicket || isSuspending) return;
+    const target = getEffectiveTarget(activeTicket);
+    if (!target) {
+      toast.error('Please select the reported driver to suspend.');
+      return;
+    }
+    const reasonText = suspendReason.trim();
+    if (!reasonText) {
+      toast.error('Please enter a reason for suspending this account.');
+      return;
+    }
     setIsSuspending(true);
-    const targetCol = activeTicket.reporterRole === 'driver' ? 'drivers' : 'users';
+    const targetCol = target.role === 'driver' ? 'drivers' : 'users';
     const suspendedUntil = suspendDays > 0 ? Date.now() + suspendDays * 24 * 60 * 60 * 1000 : 0;
 
     try {
-      const targetRef = doc(db, targetCol, activeTicket.reporterId);
+      const targetRef = doc(db, targetCol, target.id);
       await updateDoc(targetRef, {
         accountStatus: 'SUSPENDED',
         suspendedUntil,
+        suspensionReason: reasonText,
         updatedAt: serverTimestamp(),
       });
 
       await updateTicketStatus(
         activeTicket.id,
         'in_progress',
-        `Account suspended for ${suspendDays > 0 ? `${suspendDays} days` : 'indefinite time'}.`,
+        `${target.role === 'driver' ? 'Driver' : 'User'} (${target.name}) suspended for ${
+          suspendDays > 0 ? `${suspendDays} days` : 'indefinite time'
+        }. Reason: ${reasonText}`,
         undefined,
         'account_suspended'
       );
 
       logActivity({
         action: 'STATUS_CHANGE',
-        actionLabel: `${activeTicket.reporterRole.toUpperCase()} Suspended`,
-        entityType: activeTicket.reporterRole === 'driver' ? 'DRIVER' : 'USER',
-        entityId: activeTicket.reporterId,
-        entityName: activeTicket.reporterName,
-        summary: `Suspended ${activeTicket.reporterRole} "${activeTicket.reporterName}" for ${suspendDays} day(s) from Incident Ticket #${activeTicket.ticketNumber}`,
+        actionLabel: `${target.role.toUpperCase()} Suspended`,
+        entityType: target.role === 'driver' ? 'DRIVER' : 'USER',
+        entityId: target.id,
+        entityName: target.name,
+        summary: `Suspended reported ${target.role} "${target.name}" for ${suspendDays} day(s) from Incident Ticket #${activeTicket.ticketNumber} — Reason: ${reasonText}`,
         severity: 'danger',
         performedBy: {
           uid: currentUserId,
@@ -381,8 +430,10 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
         },
       }).catch(() => {});
 
-      toast.success(`Account for ${activeTicket.reporterName} has been suspended.`);
+      toast.success(`Account for ${target.name} has been suspended.`);
       setSuspendModalOpen(false);
+      setSuspendReason('');
+      setSelectedReportedDriverId('');
     } catch (e) {
       console.error('Failed to suspend account:', e);
       toast.error('Failed to suspend account.');
@@ -878,7 +929,7 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                           type="button"
                           onClick={() => setShowTripDetails(!showTripDetails)}
                           className="text-[10px] font-bold text-[#0D47A1] hover:underline flex items-center gap-0.5 whitespace-nowrap"
-                          title="Toggle full route, vehicle, and rider details"
+                          title="Toggle full route, vehicle, and user details"
                         >
                           <span>{showTripDetails ? 'Less Info' : 'More Info'}</span>
                           <ChevronRight className={`w-3 h-3 transition-transform ${showTripDetails ? '-rotate-90' : 'rotate-90'}`} />
@@ -983,22 +1034,35 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setWarningModalOpen(true)}
-                        title="Issue formal policy warning"
+                        onClick={() => {
+                          const resolved = resolveReportedTarget(activeTicket);
+                          setSelectedReportedDriverId(resolved?.id || '');
+                          setWarningModalOpen(true);
+                        }}
+                        title="Issue formal policy warning to reported party"
                         className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
                       >
                         <AlertOctagon className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Issue Warning</span>
+                        <span>
+                          {resolveReportedTarget(activeTicket)?.role === 'customer' ? 'Warn User' : 'Warn Driver'}
+                        </span>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setSuspendModalOpen(true)}
-                        title="Temporarily suspend user account"
+                        onClick={() => {
+                          const resolved = resolveReportedTarget(activeTicket);
+                          setSelectedReportedDriverId(resolved?.id || '');
+                          setSuspendReason(activeTicket ? `Incident #${activeTicket.ticketNumber}: ${activeTicket.subject}` : '');
+                          setSuspendModalOpen(true);
+                        }}
+                        title="Temporarily suspend reported account"
                         className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 rounded-xl text-xs font-black flex items-center gap-1.5 transition-colors shadow-sm"
                       >
                         <Ban className="w-3.5 h-3.5 text-rose-600" />
-                        <span>Suspend User</span>
+                        <span>
+                          {resolveReportedTarget(activeTicket)?.role === 'customer' ? 'Suspend User' : 'Suspend Driver'}
+                        </span>
                       </button>
                     </div>
 
@@ -1302,117 +1366,201 @@ export const SupportTicketsModal: React.FC<SupportTicketsModalProps> = ({
         </div>
 
         {/* Warning Dialog Modal */}
-        {warningModalOpen && activeTicket && (
-          <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in">
-            <div className="bg-white border-2 border-amber-500 rounded-3xl p-4 sm:p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-                  <AlertOctagon className="w-6 h-6" />
+        {warningModalOpen && activeTicket && (() => {
+          const autoTarget = resolveReportedTarget(activeTicket);
+          const effectiveTarget = getEffectiveTarget(activeTicket);
+          return (
+            <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in">
+              <div className="bg-white border-2 border-amber-500 rounded-3xl p-4 sm:p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <AlertOctagon className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-slate-900">Issue Official Warning</h3>
+                    {effectiveTarget ? (
+                      <p className="text-[11px] text-slate-600 font-semibold truncate">
+                        Reported {effectiveTarget.role === 'driver' ? 'Driver' : 'User'}: {effectiveTarget.name}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-amber-700 font-bold">
+                        Select reported driver (Reporter {activeTicket.reporterName} will not be warned)
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">Issue Official Warning</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Target: {activeTicket.reporterName} ({activeTicket.reporterRole})</p>
+
+                {!autoTarget && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-slate-700 block">
+                      Select Reported Driver *
+                    </label>
+                    <select
+                      value={selectedReportedDriverId}
+                      onChange={(e) => setSelectedReportedDriverId(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0D47A1] focus:outline-none focus:border-amber-500"
+                    >
+                      <option value="">-- Choose Reported Driver --</option>
+                      {driversList.map((drv) => (
+                        <option key={drv.uid} value={drv.uid}>
+                          {drv.fullName} {drv.vehicleInfo ? `(${drv.vehicleInfo})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-700 block">
+                    Warning Notice / Violation Reason *
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="State clear reason for this official warning (e.g. Inappropriate behavior reported on ride #104)..."
+                    value={warningReasonInput}
+                    onChange={(e) => setWarningReasonInput(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-2xl p-3 text-xs text-slate-800 font-medium focus:outline-none focus:border-amber-500"
+                  />
                 </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-black text-slate-700 block">
-                  Warning Notice / Violation Reason *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="State clear reason for this official warning (e.g. Inappropriate behavior reported on ride #104)..."
-                  value={warningReasonInput}
-                  onChange={(e) => setWarningReasonInput(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-2xl p-3 text-xs text-slate-800 font-medium focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWarningModalOpen(false);
-                    setWarningReasonInput('');
-                  }}
-                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={!warningReasonInput.trim() || isIssuingWarning}
-                  onClick={handleIssueWarning}
-                  className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-black text-xs rounded-xl shadow transition-all"
-                >
-                  {isIssuingWarning ? 'Sending Notice...' : 'Send Warning'}
-                </button>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWarningModalOpen(false);
+                      setWarningReasonInput('');
+                      setSelectedReportedDriverId('');
+                    }}
+                    className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!effectiveTarget || !warningReasonInput.trim() || isIssuingWarning}
+                    onClick={handleIssueWarning}
+                    className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-black text-xs rounded-xl shadow transition-all"
+                  >
+                    {isIssuingWarning ? 'Sending Notice...' : 'Send Warning'}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Suspend Account Modal */}
-        {suspendModalOpen && activeTicket && (
-          <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in">
-            <div className="bg-white border-2 border-rose-600 rounded-3xl p-4 sm:p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                  <Ban className="w-6 h-6" />
+        {suspendModalOpen && activeTicket && (() => {
+          const autoTarget = resolveReportedTarget(activeTicket);
+          const effectiveTarget = getEffectiveTarget(activeTicket);
+          return (
+            <div className="fixed inset-0 z-60 bg-black/70 flex items-center justify-center p-3 animate-in fade-in">
+              <div className="bg-white border-2 border-rose-600 rounded-3xl p-4 sm:p-5 w-full max-w-md shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <Ban className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-black text-rose-900">
+                      Suspend {effectiveTarget?.role === 'customer' ? 'User' : 'Driver'} Account
+                    </h3>
+                    {effectiveTarget ? (
+                      <p className="text-[11px] text-slate-500 font-medium truncate">
+                        Reported {effectiveTarget.role === 'driver' ? 'Driver' : 'User'}: {effectiveTarget.name}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-rose-700 font-bold">
+                        Select reported driver (Reporter {activeTicket.reporterName} will not be suspended)
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-rose-900">Suspend Account</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Target: {activeTicket.reporterName} ({activeTicket.reporterRole})</p>
-                </div>
-              </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-black text-slate-700 block">
-                  Suspension Duration
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { label: '1 Day', days: 1 },
-                    { label: '3 Days', days: 3 },
-                    { label: 'Indefinite', days: 0 },
-                  ].map((item) => (
-                    <button
-                      key={item.days}
-                      type="button"
-                      onClick={() => setSuspendDays(item.days)}
-                      className={`py-2 text-xs font-black rounded-xl border transition-all ${
-                        suspendDays === item.days
-                          ? 'bg-rose-600 text-white border-rose-700 shadow-sm'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                      }`}
+                {!autoTarget && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-black text-slate-700 block">
+                      Select Reported Driver *
+                    </label>
+                    <select
+                      value={selectedReportedDriverId}
+                      onChange={(e) => setSelectedReportedDriverId(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-[#0D47A1] focus:outline-none focus:border-rose-500"
                     >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                      <option value="">-- Choose Reported Driver --</option>
+                      {driversList.map((drv) => (
+                        <option key={drv.uid} value={drv.uid}>
+                          {drv.fullName} {drv.vehicleInfo ? `(${drv.vehicleInfo})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSuspendModalOpen(false)}
-                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isSuspending}
-                  onClick={handleDirectSuspension}
-                  className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl shadow transition-all"
-                >
-                  {isSuspending ? 'Suspending...' : 'Confirm Suspension'}
-                </button>
+                <div className="space-y-2">
+                  <label className="text-xs font-black text-slate-700 block">
+                    Suspension Duration
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { label: '1 Day', days: 1 },
+                      { label: '3 Days', days: 3 },
+                      { label: 'Indefinite', days: 0 },
+                    ].map((item) => (
+                      <button
+                        key={item.days}
+                        type="button"
+                        onClick={() => setSuspendDays(item.days)}
+                        className={`py-2 text-xs font-black rounded-xl border transition-all ${
+                          suspendDays === item.days
+                            ? 'bg-rose-600 text-white border-rose-700 shadow-sm'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-700 block">
+                    Reason for Suspension *
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={suspendReason}
+                    onChange={(e) => setSuspendReason(e.target.value)}
+                    placeholder="Explain why this account is being suspended (visible to the user/driver)..."
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:border-rose-500 resize-none"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSuspendModalOpen(false);
+                      setSuspendReason('');
+                      setSelectedReportedDriverId('');
+                    }}
+                    className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!effectiveTarget || isSuspending || !suspendReason.trim()}
+                    onClick={handleDirectSuspension}
+                    className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-black text-xs rounded-xl shadow transition-all"
+                  >
+                    {isSuspending ? 'Suspending...' : 'Confirm Suspension'}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );

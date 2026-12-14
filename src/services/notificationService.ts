@@ -157,8 +157,70 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
+const FIRED_ALERT_KEYS_STORAGE = 'eshuttle_fired_alert_keys_v1';
+const MAX_STORED_ALERT_KEYS = 400;
+const firedAlertKeysMemory = new Set<string>();
+let firedAlertKeysLoaded = false;
+
+function loadFiredAlertKeys(): Set<string> {
+  if (!firedAlertKeysLoaded && typeof window !== 'undefined') {
+    firedAlertKeysLoaded = true;
+    try {
+      const raw = localStorage.getItem(FIRED_ALERT_KEYS_STORAGE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((k) => {
+            if (typeof k === 'string' && k) firedAlertKeysMemory.add(k);
+          });
+        }
+      }
+    } catch {}
+  }
+  return firedAlertKeysMemory;
+}
+
+export function hasAlertKeyFired(key: string): boolean {
+  if (!key) return false;
+  return loadFiredAlertKeys().has(key);
+}
+
+export function markAlertKeyFired(key: string): void {
+  if (!key) return;
+  const set = loadFiredAlertKeys();
+  if (set.has(key)) return;
+  set.add(key);
+  if (typeof window !== 'undefined') {
+    try {
+      const arr = Array.from(set).slice(-MAX_STORED_ALERT_KEYS);
+      if (arr.length < set.size) {
+        set.clear();
+        arr.forEach((k) => set.add(k));
+      }
+      localStorage.setItem(FIRED_ALERT_KEYS_STORAGE, JSON.stringify(arr));
+    } catch {}
+  }
+}
+
+export function claimAlertKeyOnce(key: string): boolean {
+  if (!key) return true;
+  if (hasAlertKeyFired(key)) return false;
+  markAlertKeyFired(key);
+  return true;
+}
+
+function stableTagHash(input: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
 /**
- * Shows a native OS / Service Worker push notification if granted (works in background & mobile PWA)
+ * Shows a native OS / Service Worker push notification if granted (works in background & mobile PWA).
+ * Deduplicated persistently by tag so the same alert never fires repeatedly or stacks duplicates.
  */
 export function sendNativePickupNotification(
   title: string,
@@ -176,7 +238,12 @@ export function sendNativePickupNotification(
 
     const notifBody = options?.body || 'E-Shuttle Update';
     const notifIcon = options?.icon || '/official_logo.jpg';
-    const notifTag = options?.tag || `e-shuttle-pickup-${Date.now()}`;
+    const notifTag = options?.tag || `e-shuttle-${stableTagHash(`${title}|${notifBody}`)}`;
+
+    // Guarantee each notification tag only fires once
+    if (!claimAlertKeyOnce(`native:${notifTag}`)) {
+      return;
+    }
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
@@ -187,7 +254,7 @@ export function sendNativePickupNotification(
               icon: notifIcon,
               badge: '/icon.svg',
               tag: notifTag,
-              renotify: true,
+              renotify: false,
               requireInteraction: options?.requireInteraction ?? true,
               vibrate: [250, 100, 250, 100, 250],
               data: options?.data || { url: '/' },
@@ -241,6 +308,8 @@ export function getSubscribedDriverPushInfo(): SubscribedDriverPushInfo | null {
   return null;
 }
 
+let fcmForegroundListenerBound = false;
+
 /**
  * Registers Firebase Cloud Messaging (FCM) & Service Worker Web Push for a driver
  * so eligible drivers inside an operating zone receive pickup alerts even when backgrounded or signed out.
@@ -280,20 +349,27 @@ export async function registerDriverFcmPushSubscription(
         serviceWorkerRegistration: swReg,
       }).catch(() => null);
 
-      onMessage(messaging, (payload) => {
-        const title = payload.notification?.title || 'New E-Shuttle Pickup Request!';
-        const body =
-          payload.notification?.body ||
-          'A passenger in your operating zone is waiting for pickup.';
-        playPickupChime('new_request');
-        triggerHapticVibrate([250, 100, 250, 100, 250]);
-        sendNativePickupNotification(title, {
-          body,
-          tag: payload.data?.bookingId || 'fcm-live-booking',
-          data: payload.data,
-          requireInteraction: true,
+      if (!fcmForegroundListenerBound) {
+        fcmForegroundListenerBound = true;
+        onMessage(messaging, (payload) => {
+          const title = payload.notification?.title || 'New E-Shuttle Pickup Request!';
+          const body =
+            payload.notification?.body ||
+            'A passenger in your operating zone is waiting for pickup.';
+          const notifTag =
+            payload.data?.dedupeKey ||
+            (payload.data?.bookingId ? `booking_req_${payload.data.bookingId}` : 'fcm-live-booking');
+          if (!claimAlertKeyOnce(`ui_alert:${notifTag}`)) return;
+          playPickupChime('new_request');
+          triggerHapticVibrate([250, 100, 250, 100, 250]);
+          sendNativePickupNotification(title, {
+            body,
+            tag: notifTag,
+            data: payload.data,
+            requireInteraction: true,
+          });
         });
-      });
+      }
     }
   } catch {
     // Fallback to Service Worker Web Push device token if VAPID key is not configured
@@ -494,6 +570,54 @@ export function addAppNotification(
     if (raw) current = JSON.parse(raw);
   } catch {}
 
+  const dedupeKey = typeof item.meta?.dedupeKey === 'string' ? item.meta.dedupeKey : '';
+  if (dedupeKey) {
+    const safeDedupeSuffix = dedupeKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const deterministicId = `notif_${effectiveTargetId}_${safeDedupeSuffix}`;
+    const existing = current.find(
+      (n) => n.id === deterministicId || n.meta?.dedupeKey === dedupeKey
+    );
+    if (existing) {
+      return existing;
+    }
+    if (!claimAlertKeyOnce(`emit:${effectiveTargetId}:${dedupeKey}`)) {
+      return {
+        ...item,
+        id: deterministicId,
+        targetUserId: effectiveTargetId,
+        timestamp: Date.now(),
+        read: false,
+      };
+    }
+
+    const newNotif: AppNotificationItem = {
+      ...item,
+      id: deterministicId,
+      targetUserId: effectiveTargetId,
+      timestamp: Date.now(),
+      read: false,
+    };
+
+    const updated = [newNotif, ...current.filter((n) => n.id !== 'welcome-init' && n.id !== deterministicId)].slice(0, 60);
+    try {
+      localStorage.setItem(targetKey, JSON.stringify(updated));
+      window.dispatchEvent(
+        new CustomEvent(NOTIFICATION_EVENT, { detail: { userId: effectiveTargetId, item: newNotif } })
+      );
+    } catch (e) {
+      console.warn('Error persisting notification locally:', e);
+    }
+
+    if (effectiveTargetId && effectiveTargetId !== 'guest') {
+      const notifRef = doc(db, 'notifications', newNotif.id);
+      setDoc(notifRef, cleanObjectForFirestore(newNotif)).catch((err) => {
+        console.warn('Firestore notification sync warning:', err);
+      });
+    }
+
+    return newNotif;
+  }
+
   const newNotif: AppNotificationItem = {
     ...item,
     id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -663,9 +787,15 @@ export function subscribeToNotifications(
     window.addEventListener('storage', handler);
   }
 
-  // Initial local emit
+  // Initial local emit (mark existing items as seen both in memory & persistent store)
   const initialItems = getStoredNotifications(userId, role);
-  initialItems.forEach((item) => alertedNotificationIds.add(item.id));
+  initialItems.forEach((item) => {
+    alertedNotificationIds.add(item.id);
+    markAlertKeyFired(`notif:${item.id}`);
+    if (item.meta?.dedupeKey) {
+      markAlertKeyFired(`event:${item.meta.dedupeKey}`);
+    }
+  });
   callback(initialItems);
 
   // Attach Firestore real-time listener(s) for cross-device & background FCM push notification delivery
@@ -706,11 +836,20 @@ export function subscribeToNotifications(
               });
             });
 
-            // Detect newly arrived unread notifications created after session boot (or unseen)
+            // Detect newly arrived unread notifications created after session boot (once only, never repeated)
             remoteItems.forEach((item) => {
-              if (!alertedNotificationIds.has(item.id)) {
+              const dedupeKey = typeof item.meta?.dedupeKey === 'string' ? item.meta.dedupeKey : '';
+              const alreadyAlerted =
+                alertedNotificationIds.has(item.id) ||
+                hasAlertKeyFired(`notif:${item.id}`) ||
+                (dedupeKey ? hasAlertKeyFired(`event:${dedupeKey}`) : false);
+
+              if (!alreadyAlerted) {
                 alertedNotificationIds.add(item.id);
-                // Play chime, show live toast, and dispatch Service Worker OS Push Notification
+                markAlertKeyFired(`notif:${item.id}`);
+                if (dedupeKey) {
+                  markAlertKeyFired(`event:${dedupeKey}`);
+                }
                 if (!item.read && item.timestamp >= sessionBootTimestamp - 15000) {
                   if (typeof window !== 'undefined') {
                     window.dispatchEvent(
@@ -718,27 +857,6 @@ export function subscribeToNotifications(
                         detail: { item },
                       })
                     );
-
-                    // Trigger OS Service Worker push notification when backgrounded, minimized, or signed out due to inactivity
-                    const isBackgroundOrSignedOut =
-                      document.visibilityState === 'hidden' ||
-                      !document.hasFocus() ||
-                      !userId ||
-                      item.type === 'new_request' ||
-                      item.type === 'pickup';
-
-                    if (isBackgroundOrSignedOut) {
-                      sendNativePickupNotification(item.title, {
-                        body: item.message,
-                        tag: item.meta?.bookingId || item.id,
-                        data: {
-                          url: '/',
-                          bookingId: item.meta?.bookingId,
-                          notificationId: item.id,
-                        },
-                        requireInteraction: true,
-                      });
-                    }
                   }
                 }
               }

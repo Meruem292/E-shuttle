@@ -107,8 +107,8 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
       targetTabLabel: 'Open Home',
       points: [
         {
-          title: 'Use Quick Tasks',
-          desc: 'Start on Home and follow the 3 Quick Tasks cards to check waiting drivers, open reports, and stops.',
+          title: 'Check Summary Cards',
+          desc: 'Start on Home and use the summary cards to jump straight to waiting drivers, active trips, or open reports.',
         },
         {
           title: 'Watch Active Rides',
@@ -164,20 +164,20 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
         },
         {
           title: 'Add a New Stop',
-          desc: 'Go to Fleet & Stops -> Pickup Stops and tap "+ Add Station" to create a new stop.',
+          desc: 'Go to E-Shuttle & Stops -> Pickup Stops and tap "+ Add Station" to create a new stop.',
         },
         {
           title: 'Place Stop Pins Safely',
           desc: 'Keep pins along well-lit sidewalks and safe loading bays.',
         },
       ],
-      quickTip: 'Riders immediately see updated stops in Step 1 and Step 2 of their booking card.',
+      quickTip: 'Users immediately see updated stops in Step 1 and Step 2 of their booking card.',
     },
     {
       id: 'step-incidents',
       stepNumber: 4,
       title: 'Reports & Help',
-      purpose: 'Respond quickly to rider SOS alerts, lost items, and help tickets.',
+      purpose: 'Respond quickly to user SOS alerts, lost items, and help tickets.',
       badge: 'Step 4 of 5',
       icon: <AlertTriangle className="w-6 h-6 text-rose-600" />,
       colorTheme: 'bg-rose-50 border-rose-200 text-rose-800',
@@ -186,18 +186,18 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
       points: [
         {
           title: 'Emergency Alerts',
-          desc: 'Urgent SOS alerts show the rider’s GPS location and contact number right away.',
+          desc: 'Urgent SOS alerts show the user’s GPS location and contact number right away.',
         },
         {
-          title: 'Message Riders or Drivers',
-          desc: 'Use the chat icon at the top to reply quickly to riders or drivers.',
+          title: 'Message Users or Drivers',
+          desc: 'Use the chat icon at the top to reply quickly to users or drivers.',
         },
         {
           title: 'Close Finished Tickets',
           desc: 'Mark tickets resolved once handled so your queue stays clean.',
         },
       ],
-      quickTip: 'You can jump straight to open tickets anytime from Step 2 in Quick Tasks on Home.',
+      quickTip: 'You can jump straight to open tickets anytime from the Open Reports card on Home.',
     },
     {
       id: 'step-logs',
@@ -311,7 +311,7 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
           desc: 'The top bar shows how many seats (out of 6) are used or free.',
         },
       ],
-      quickTip: 'Keep location/GPS turned on so riders can see your shuttle coming.',
+      quickTip: 'Keep location/GPS turned on so users can see your shuttle coming.',
     },
     {
       id: 'd-step-2',
@@ -323,28 +323,28 @@ export const AdminTutorialModal: React.FC<AdminTutorialModalProps> = ({
       colorTheme: 'bg-blue-50 border-blue-200 text-[#0D47A1]',
       points: [
         {
-          title: 'Accept Waiting Riders',
+          title: 'Accept Waiting Users',
           desc: 'Tap "Accept This Ride" on the popup or under Waiting Ride Requests.',
         },
         {
-          title: 'Pick Up Riders',
+          title: 'Pick Up Users',
           desc: 'Drive to the Pickup stop and tap "Step 1: I\'m at Pickup Stop", then "Step 2: Picked Up".',
         },
       ],
-      quickTip: 'If you have extra seats free, you can tap "+ Add Rider" to pick up another person going the same way.',
+      quickTip: 'If you have extra seats free, you can tap "+ Add User" to pick up another person going the same way.',
     },
     {
       id: 'd-step-3',
       stepNumber: 3,
       title: 'Tap "Step 3: Finish Ride"',
-      purpose: 'Drop off riders safely and mark the ride done.',
+      purpose: 'Drop off users safely and mark the ride done.',
       badge: 'Driver Step 3',
       icon: <CheckCircle2 className="w-6 h-6 text-emerald-600" />,
       colorTheme: 'bg-emerald-50 border-emerald-200 text-emerald-800',
       points: [
         {
           title: 'Drop Off at Stop',
-          desc: 'Pull safely into the Drop-off stop and let your riders step out.',
+          desc: 'Pull safely into the Drop-off stop and let your users step out.',
         },
         {
           title: 'Finish the Ride',

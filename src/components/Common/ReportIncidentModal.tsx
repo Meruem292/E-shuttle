@@ -11,6 +11,8 @@ import {
   MessageSquare,
   ClipboardList,
 } from 'lucide-react';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../../firebase/config';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   createIncidentTicket,
@@ -68,6 +70,31 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
   const [createdTicket, setCreatedTicket] = useState<IncidentTicket | null>(null);
   const [isOpeningChat, setIsOpeningChat] = useState<boolean>(false);
   const [showTripDetails, setShowTripDetails] = useState<boolean>(false);
+  const [driversList, setDriversList] = useState<Array<{ uid: string; fullName: string; vehicleInfo?: string }>>([]);
+  const [selectedDriverId, setSelectedDriverId] = useState<string>(tripSnapshot?.driverId || '');
+
+  // Load drivers list for optional driver tagging when user files a report without a trip snapshot
+  React.useEffect(() => {
+    if (!isOpen || role === 'driver' || tripSnapshot?.driverId) return;
+    let active = true;
+    getDocs(collection(db, 'drivers'))
+      .then((snap) => {
+        if (!active) return;
+        const list = snap.docs
+          .map((d) => ({
+            uid: d.id,
+            fullName: (d.data() as any).fullName || 'Driver',
+            vehicleInfo: (d.data() as any).vehicleInfo || '',
+            accountStatus: (d.data() as any).accountStatus,
+          }))
+          .filter((d) => d.accountStatus === 'APPROVED' || d.accountStatus === 'SUSPENDED');
+        setDriversList(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, role, tripSnapshot?.driverId]);
 
   // Sync state if tripSnapshot changes
   React.useEffect(() => {
@@ -78,6 +105,9 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
       if (!vehicleInfo && tripSnapshot.driverVehicleInfo) {
         setVehicleInfo(tripSnapshot.driverVehicleInfo);
       }
+      if (tripSnapshot.driverId) {
+        setSelectedDriverId(tripSnapshot.driverId);
+      }
     }
   }, [tripSnapshot]);
 
@@ -86,6 +116,8 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!subject.trim() || !description.trim() || submitting) return;
+
+    const matchedDriver = driversList.find((d) => d.uid === selectedDriverId);
 
     setSubmitting(true);
     try {
@@ -100,6 +132,8 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
         locationAddress: locationAddress || undefined,
         vehicleInfo: vehicleInfo || undefined,
         rideId: tripSnapshot?.bookingId || defaultRideId || undefined,
+        reportedDriverId: tripSnapshot?.driverId || matchedDriver?.uid || undefined,
+        reportedDriverName: tripSnapshot?.driverName || matchedDriver?.fullName || undefined,
         tripSnapshot: tripSnapshot || undefined,
       });
 
@@ -377,6 +411,34 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                 className="w-full bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-xl p-3 font-semibold text-[#0D47A1] focus:bg-white focus:outline-none"
               />
             </div>
+
+            {/* Optional Reported Driver Selector (for users without a pre-linked trip) */}
+            {role !== 'driver' && !tripSnapshot?.driverId && driversList.length > 0 && (
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                  Reported Driver (Optional)
+                </label>
+                <select
+                  value={selectedDriverId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedDriverId(id);
+                    const drv = driversList.find((d) => d.uid === id);
+                    if (drv?.vehicleInfo && !vehicleInfo) {
+                      setVehicleInfo(drv.vehicleInfo);
+                    }
+                  }}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-[#0D47A1] font-bold focus:outline-none focus:border-[#0D47A1]"
+                >
+                  <option value="">-- Select Driver Involved (if applicable) --</option>
+                  {driversList.map((d) => (
+                    <option key={d.uid} value={d.uid}>
+                      {d.fullName} {d.vehicleInfo ? `(${d.vehicleInfo})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Optional Location & Shuttle details */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

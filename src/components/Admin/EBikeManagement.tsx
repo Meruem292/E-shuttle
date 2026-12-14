@@ -311,13 +311,13 @@ export const EBikeManagement: React.FC<EBikeManagementProps> = ({
   const handleDeleteBike = (deviceId: string) => {
     promptAdminPin({
       title: 'Authorize Remove E-Shuttle',
-      actionDescription: `Enter Secret PIN to remove vehicle hardware unit "${deviceId}" from the active fleet`,
+      actionDescription: `Enter Secret PIN to remove vehicle hardware unit "${deviceId}" from active E-Shuttle list`,
       entityName: deviceId,
       severity: 'danger',
       onConfirm: async () => {
         try {
           await deleteEBike(deviceId);
-          toast.success(`E-Shuttle "${deviceId.toUpperCase()}" removed from fleet.`);
+          toast.success(`E-Shuttle "${deviceId.toUpperCase()}" removed.`);
         } catch (err: any) {
           console.error('Delete error:', err);
           toast.error(err?.message || 'Failed to remove E-Shuttle.');
@@ -1468,7 +1468,7 @@ void sendRfidTapToFirebase(String rfidUid) {
 
                 <div>
                   <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-                    Fleet Status
+                    E-Shuttle Status
                   </label>
                   <select
                     value={editStatus}

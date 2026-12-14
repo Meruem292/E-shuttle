@@ -11,12 +11,14 @@ import {
   Zap,
   Phone,
   MessageSquare,
-  Bike,
   Info,
   X,
   Users,
   CreditCard,
   Headphones,
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
 } from 'lucide-react';
 import {
   listenToNearbySearchingBookings,
@@ -37,12 +39,12 @@ import { useAppLogo, markLogoUrlAsFailed, officialLogoFallback } from '../../ser
 import { sanitizeVehicleInfo } from '../../utils/sanitizeVehicle';
 import {
   playPickupChime,
-  triggerHapticVibrate,
-  sendNativePickupNotification,
   speakPickupAnnouncement,
   addAppNotification,
   registerDriverFcmPushSubscription,
   getSubscribedDriverPushInfo,
+  claimAlertKeyOnce,
+  hasAlertKeyFired,
 } from '../../services/notificationService';
 import {
   PickupNotificationBanner,
@@ -67,6 +69,8 @@ export const DriverHome: React.FC = () => {
   const [nearbyRequests, setNearbyRequests] = useState<Booking[]>([]);
   const [activeRides, setActiveRides] = useState<Booking[]>([]);
   const [selectedMapBookingId, setSelectedMapBookingId] = useState<string | null>(null);
+  const [sheetExpanded, setSheetExpanded] = useState<boolean>(true);
+  const [sheetTab, setSheetTab] = useState<'active' | 'requests'>('active');
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
@@ -224,8 +228,12 @@ export const DriverHome: React.FC = () => {
         const curRemainingSeats = remainingSeatsRef.current;
         const curActiveCount = activeRidesRef.current.length;
 
-        // Multi-user pickup detection & alert
-        if (bookings.length > prevRequestCountRef.current && bookings.length > 0) {
+        // Alert once per unseen booking ID (persisted so tab switches, reloads, or capacity changes never re-fire)
+        const unseenBookings = bookings.filter(
+          (b) => b.id && claimAlertKeyOnce(`driver_modal_req:${driverProfile.uid}:${b.id}`)
+        );
+
+        if (unseenBookings.length > 0 && bookings.length > 0) {
           const isMulti = bookings.length > 1;
           const totalWaitingPax = bookings.reduce(
             (sum, b) => sum + Math.max(1, Number(b.passengerCount || 1)),
@@ -269,27 +277,14 @@ export const DriverHome: React.FC = () => {
             bookings[0];
           const firstPax = Math.max(1, Number(firstAcceptableBooking.passengerCount || 1));
 
-          playPickupChime('new_request');
-          triggerHapticVibrate(isMulti ? [250, 100, 250, 100, 250] : [200, 100, 200]);
+          const firstUnseenKey = `ui_alert:booking_req_${unseenBookings[0].id}`;
+          if (!hasAlertKeyFired(firstUnseenKey)) {
+            playPickupChime('new_request');
+          }
 
           if (isMulti) {
             speakPickupAnnouncement(
               `Pickup alert: ${bookings.length} ride requests with ${totalWaitingPax} ${totalWaitingPax > 1 ? 'people' : 'person'} waiting.`
-            );
-            sendNativePickupNotification(
-              `${bookings.length} Waiting Rides (${totalWaitingPax} ${totalWaitingPax > 1 ? 'People' : 'Person'})`,
-              {
-                body: `Waiting stops: ${stationBreakdown}`,
-              }
-            );
-            addAppNotification(
-              {
-                title: `${bookings.length} Waiting Rides (${totalWaitingPax} ${totalWaitingPax > 1 ? 'People' : 'Person'})`,
-                message: `Waiting stops: ${stationBreakdown}`,
-                type: 'pickup',
-                meta: { count: bookings.length, totalPassengers: totalWaitingPax },
-              },
-              currentUser?.uid
             );
             setDriverNotification({
               id: String(Date.now()),
@@ -306,22 +301,10 @@ export const DriverHome: React.FC = () => {
               },
             });
           } else {
-            const newest = bookings[0];
+            const newest = unseenBookings[0] || bookings[0];
             const newestPax = Math.max(1, Number(newest.passengerCount || 1));
             speakPickupAnnouncement(
               `New ride request: ${newestPax} ${newestPax > 1 ? 'people' : 'person'} from ${newest.customerName} at ${newest.pickup.address.split('(')[0]}.`
-            );
-            sendNativePickupNotification(`New Ride: ${newestPax} ${newestPax > 1 ? 'People' : 'Person'} Waiting`, {
-              body: `${newest.customerName} (${newestPax} ${newestPax > 1 ? 'people' : 'person'}) is waiting at ${newest.pickup.address}`,
-            });
-            addAppNotification(
-              {
-                title: `New Ride Request (${newestPax} ${newestPax > 1 ? 'People' : 'Person'})`,
-                message: `${newest.customerName} waiting at ${newest.pickup.address}`,
-                type: 'pickup',
-                meta: { bookingId: newest.id, passengerCount: newestPax },
-              },
-              currentUser?.uid
             );
             setDriverNotification({
               id: String(Date.now()),
@@ -422,22 +405,25 @@ export const DriverHome: React.FC = () => {
           curRide.pickup.longitude
         );
 
-        if (distToPickupMeters <= 300 && driverAlerted300mRef.current !== curRide.id) {
+        if (
+          distToPickupMeters <= 300 &&
+          driverAlerted300mRef.current !== curRide.id &&
+          claimAlertKeyOnce(`driver_300m:${curRide.id}`)
+        ) {
           driverAlerted300mRef.current = curRide.id || null;
-          playPickupChime('driver_approaching');
-          triggerHapticVibrate([200, 100, 200]);
           speakPickupAnnouncement(
             `Approaching pickup point in 300 meters. Prepare to stop for ${curRide.customerName}.`
           );
-          sendNativePickupNotification('Approaching Pickup (~300m)', {
-            body: `You are ~${Math.round(distToPickupMeters)}m from ${curRide.pickup.address}. Prepare to stop for ${curRide.customerName}.`,
-          });
           addAppNotification(
             {
               title: `Approaching Pickup (~${Math.round(distToPickupMeters)}m)`,
               message: `Prepare to stop for ${curRide.customerName} at ${curRide.pickup.address}`,
               type: 'proximity',
-              meta: { bookingId: curRide.id, distance: Math.round(distToPickupMeters) },
+              meta: {
+                bookingId: curRide.id,
+                distance: Math.round(distToPickupMeters),
+                dedupeKey: `driver_300m_${curRide.id}`,
+              },
             },
             currentUser.uid
           );
@@ -597,8 +583,10 @@ export const DriverHome: React.FC = () => {
       } else {
         setAvailability('ONLINE');
       }
+      setSelectedMapBookingId(booking.id);
+      setSheetTab('active');
       toast.success(
-        `Ride accepted for ${booking.customerName || 'rider'} (${reqPax} ${reqPax > 1 ? 'people' : 'person'})! Seats used: ${newOccupied}/${MAX_SHUTTLE_PASSENGERS}`
+        `Ride accepted for ${booking.customerName || 'user'} (${reqPax} ${reqPax > 1 ? 'people' : 'person'})! Seats used: ${newOccupied}/${MAX_SHUTTLE_PASSENGERS}`
       );
     } catch (err: any) {
       console.error('Accept booking failed:', err);
@@ -625,7 +613,7 @@ export const DriverHome: React.FC = () => {
       if (newStatus === 'DRIVER_ARRIVED') {
         toast.success('Marked as arrived at the pickup stop.');
       } else if (newStatus === 'RIDE_STARTED') {
-        toast.success('Riders are on board! Drive safely.');
+        toast.success('Users are on board! Drive safely.');
       } else if (newStatus === 'COMPLETED') {
         toast.success('Ride finished! Great job.');
       } else if (newStatus === 'CANCELLED') {
@@ -1011,356 +999,510 @@ export const DriverHome: React.FC = () => {
           </div>
         )}
 
-        {/* SHUTTLE SEATS BAR (Shown whenever driver is on duty or carrying riders) */}
-        {(availability !== 'OFFLINE' || activeRides.length > 0) && (
-          <div className="mb-2 bg-[#0D47A1] text-white border-2 border-white/80 rounded-2xl px-3.5 py-2.5 shadow-xl flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <Users className="w-4 h-4 text-white" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] font-bold text-blue-100 leading-none">
-                  Shuttle Seats
-                </div>
-                <div className="text-xs font-black text-white mt-0.5 tabular-nums">
-                  {occupiedSeats} of {MAX_SHUTTLE_PASSENGERS} Seats Used · {activeRides.length} of {MAX_POOLED_BOOKINGS} Rides
-                </div>
-              </div>
-            </div>
-            <span
-              className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full border shrink-0 tabular-nums ${
-                remainingSeats === 0 || activeRides.length >= MAX_POOLED_BOOKINGS
-                  ? 'bg-amber-400 text-amber-950 border-amber-300'
-                  : 'bg-emerald-400 text-emerald-950 border-emerald-300'
-              }`}
-            >
-              {remainingSeats === 0 || activeRides.length >= MAX_POOLED_BOOKINGS
-                ? `Full (${MAX_SHUTTLE_PASSENGERS}/${MAX_SHUTTLE_PASSENGERS})`
-                : `${remainingSeats} Seat${remainingSeats > 1 ? 's' : ''} Free`}
-            </span>
-          </div>
-        )}
-
-        {/* ACTIVE RIDES & WAITING RIDE REQUESTS */}
+        {/* COMPACT COLLAPSIBLE ACTIVE RIDES & REQUESTS SHEET */}
         {activeRides.length > 0 || availability !== 'OFFLINE' ? (
-          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl p-4 shadow-2xl space-y-3 text-[#0D47A1] max-h-[62vh] overflow-y-auto">
-            {/* 1. SAME-STOP QUICK ACTION BANNERS */}
-            {sameStationGroups.length > 0 && (
-              <div className="space-y-2">
-                {sameStationGroups.map((batch) => (
-                  <div
-                    key={batch.key}
-                    className="bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-3 space-y-2 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-black text-emerald-900">
-                      <span className="flex items-center gap-1.5 min-w-0">
-                        <Users className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        <span className="truncate">Same Stop: {batch.stationName}</span>
-                      </span>
-                      <span className="text-[11px] bg-emerald-200 text-emerald-950 px-2 py-0.5 rounded-full font-bold tabular-nums">
-                        {batch.bookings.length} Rides · {batch.totalPax} {batch.totalPax > 1 ? 'People' : 'Person'}
-                      </span>
-                    </div>
+          <div className="bg-white/95 backdrop-blur-xl border-2 border-[#0D47A1] rounded-3xl shadow-2xl text-[#0D47A1] overflow-hidden">
+            {/* Compact Sheet Header: Seats + Segmented Tab + Collapse Toggle */}
+            <div className="px-3.5 py-2.5 bg-[#F8FAFC] border-b border-slate-200/80 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-[#0D47A1] text-white flex items-center justify-center shrink-0">
+                  <Users className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-[#0D47A1] leading-tight tabular-nums truncate">
+                    {occupiedSeats}/{MAX_SHUTTLE_PASSENGERS} Seats · {activeRides.length}/{MAX_POOLED_BOOKINGS} Rides
+                  </div>
+                  <div className="text-[10px] font-semibold text-slate-500 leading-tight tabular-nums">
+                    {remainingSeats === 0 || activeRides.length >= MAX_POOLED_BOOKINGS
+                      ? 'Shuttle full'
+                      : `${remainingSeats} seat${remainingSeats > 1 ? 's' : ''} free`}
+                    {nearbyRequests.length > 0 && activeRides.length > 0
+                      ? ` · ${nearbyRequests.length} waiting`
+                      : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeRides.length > 0 && canPoolMore && (
+                  <div className="flex items-center p-0.5 bg-slate-200/80 rounded-xl text-[11px] font-bold">
                     <button
                       type="button"
-                      disabled={batchUpdating}
-                      onClick={() =>
-                        handleBatchStationAction(
-                          batch.bookings.map((b) => b.id!).filter(Boolean),
-                          batch.nextStatus,
-                          batch.stationName
-                        )
-                      }
-                      className="w-full min-h-[48px] py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-                    >
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>{batchUpdating ? 'Updating...' : batch.buttonLabel}</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* 2. ACTIVE RIDES LIST */}
-            {activeRides.length > 0 && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
-                  <span className="text-xs font-black text-[#0D47A1] tabular-nums">
-                    Your Current Riders ({activeRides.length}/{MAX_POOLED_BOOKINGS} Rides · {occupiedSeats}/{MAX_SHUTTLE_PASSENGERS} Seats)
-                  </span>
-                  {activeRides.length > 1 && (
-                    <span className="text-[11px] font-semibold text-slate-500">Tap a card to show on map</span>
-                  )}
-                </div>
-
-                {activeRides.map((ride, idx) => {
-                  const isMapFocused = activeRide?.id === ride.id;
-                  const pax = Math.max(1, Number(ride.passengerCount || 1));
-                  const isUpdatingThis = statusUpdatingId === ride.id;
-                  const currentStepNum =
-                    ride.status === 'DRIVER_ARRIVED' ? 2 : ride.status === 'RIDE_STARTED' ? 3 : 1;
-
-                  return (
-                    <div
-                      key={ride.id}
-                      onClick={() => setSelectedMapBookingId(ride.id || null)}
-                      className={`rounded-2xl p-3.5 space-y-3 border-2 transition-all cursor-pointer min-w-0 overflow-hidden ${
-                        isMapFocused
-                          ? 'bg-[#E3F2FD]/60 border-[#0D47A1] shadow-md'
-                          : 'bg-[#F8FAFC] border-[#0D47A1]/30 hover:border-[#0D47A1]'
+                      onClick={() => {
+                        setSheetTab('active');
+                        setSheetExpanded(true);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap ${
+                        sheetTab === 'active'
+                          ? 'bg-[#0D47A1] text-white shadow-xs'
+                          : 'text-slate-600 hover:text-[#0D47A1]'
                       }`}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#0D47A1]/20 pb-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[10px] font-black bg-[#0D47A1] text-white px-2 py-0.5 rounded-full tabular-nums">
-                              Rider #{idx + 1}
-                            </span>
-                            <span className="text-[11px] font-bold bg-white text-[#0D47A1] border border-[#0D47A1]/40 px-2 py-0.5 rounded-full tabular-nums">
-                              {pax} {pax > 1 ? 'People' : 'Person'}
-                            </span>
-                            <span className="text-[11px] font-bold text-[#0D47A1]">
-                              {ride.status === 'DRIVER_ASSIGNED' && '· Head to Pickup'}
-                              {ride.status === 'DRIVER_ARRIVING' && '· Almost There'}
-                              {ride.status === 'DRIVER_ARRIVED' && '· Waiting at Stop'}
-                              {ride.status === 'RIDE_STARTED' && '· On Board'}
-                            </span>
-                          </div>
-                          <h4 className="text-sm font-black text-[#0D47A1] mt-1 truncate">
-                            {ride.customerName || 'Rider'}
-                          </h4>
-                        </div>
+                      Trips ({activeRides.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheetTab('requests');
+                        setSheetExpanded(true);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap ${
+                        sheetTab === 'requests'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-[#0D47A1]'
+                      }`}
+                    >
+                      Add{nearbyRequests.length > 0 ? ` (${nearbyRequests.length})` : ''}
+                    </button>
+                  </div>
+                )}
 
-                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setChatTargetUser({
-                                id: ride.customerId,
-                                name: ride.customerName || 'Rider',
-                                role: 'customer',
-                              });
-                              setChatBookingId(ride.id);
-                              setShowChatDrawer(true);
-                            }}
-                            className="min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm"
-                            title="Message rider"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5 text-white shrink-0" />
-                            <span>Message</span>
-                          </button>
-                          {ride.customerPhone && ride.customerPhone !== 'N/A' && (
-                            <a
-                              href={`tel:${ride.customerPhone}`}
-                              className="min-h-[44px] min-w-[44px] py-2 px-3 bg-white hover:bg-[#0D47A1] hover:text-white text-[#0D47A1] rounded-xl text-xs font-bold flex items-center justify-center border border-[#0D47A1]"
-                              title="Call rider"
-                            >
-                              <Phone className="w-3.5 h-3.5" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
+                <button
+                  type="button"
+                  onClick={() => setSheetExpanded((prev) => !prev)}
+                  aria-label={sheetExpanded ? 'Minimize ride panel' : 'Expand ride panel'}
+                  title={sheetExpanded ? 'Minimize to see more map' : 'Expand ride details'}
+                  className="min-h-[36px] min-w-[36px] rounded-xl bg-white border border-slate-200 hover:bg-[#E3F2FD] text-[#0D47A1] flex items-center justify-center transition-colors shrink-0"
+                >
+                  {sheetExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
 
-                      {/* 3-Step Ride Progress Bar */}
-                      <div className="grid grid-cols-3 gap-1 text-center">
-                        {[
-                          { step: 1, label: '1. Arrived' },
-                          { step: 2, label: '2. Pick Up' },
-                          { step: 3, label: '3. Finish' },
-                        ].map((s) => (
+            {/* Minimized One-Line Driving Bar (leaves max map visibility) */}
+            {!sheetExpanded ? (
+              activeRide ? (
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                  <div
+                    onClick={() => setSheetExpanded(true)}
+                    className="min-w-0 flex-1 cursor-pointer"
+                  >
+                    <div className="text-xs font-black text-[#0D47A1] truncate">
+                      {activeRide.customerName || 'User'} · {Math.max(1, Number(activeRide.passengerCount || 1))}{' '}
+                      {Math.max(1, Number(activeRide.passengerCount || 1)) > 1 ? 'People' : 'Person'}
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-500 truncate">
+                      {activeRide.status === 'RIDE_STARTED'
+                        ? `Drop-off: ${activeRide.destination.address}`
+                        : `Pickup: ${activeRide.pickup.address}`}
+                    </div>
+                  </div>
+                  {(activeRide.status === 'DRIVER_ASSIGNED' || activeRide.status === 'DRIVER_ARRIVING') && (
+                    <button
+                      type="button"
+                      onClick={() => handleDriverAction('DRIVER_ARRIVED', activeRide.id)}
+                      disabled={statusUpdatingId === activeRide.id}
+                      className="min-h-[40px] px-3.5 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl font-bold text-xs whitespace-nowrap shrink-0"
+                    >
+                      {statusUpdatingId === activeRide.id ? 'Updating...' : 'Arrived'}
+                    </button>
+                  )}
+                  {activeRide.status === 'DRIVER_ARRIVED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleDriverAction('RIDE_STARTED', activeRide.id)}
+                      disabled={statusUpdatingId === activeRide.id}
+                      className="min-h-[40px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs whitespace-nowrap shrink-0"
+                    >
+                      {statusUpdatingId === activeRide.id ? 'Starting...' : 'Picked Up'}
+                    </button>
+                  )}
+                  {activeRide.status === 'RIDE_STARTED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleDriverAction('COMPLETED', activeRide.id)}
+                      disabled={statusUpdatingId === activeRide.id}
+                      className="min-h-[40px] px-3.5 py-2 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl font-bold text-xs whitespace-nowrap shrink-0"
+                    >
+                      {statusUpdatingId === activeRide.id ? 'Finishing...' : 'Finish'}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div
+                  onClick={() => setSheetExpanded(true)}
+                  className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-slate-600 cursor-pointer"
+                >
+                  <span>
+                    {nearbyRequests.length > 0
+                      ? `${nearbyRequests.length} ride request${nearbyRequests.length > 1 ? 's' : ''} waiting`
+                      : 'On Duty · Waiting for requests'}
+                  </span>
+                  <span className="text-[#0D47A1]">View</span>
+                </div>
+              )
+            ) : (
+              <div className="p-3.5 space-y-3 max-h-[46vh] overflow-y-auto">
+                {/* ACTIVE TRIPS VIEW (Shown when activeRides > 0 and either tab is active or shuttle is full) */}
+                {activeRides.length > 0 && (sheetTab === 'active' || !canPoolMore) && (
+                  <div className="space-y-2.5">
+                    {/* Same-Stop Compact Quick Action Strip */}
+                    {sameStationGroups.length > 0 && (
+                      <div className="space-y-1.5">
+                        {sameStationGroups.map((batch) => (
                           <div
-                            key={s.step}
-                            className={`py-1 px-1.5 rounded-lg text-[10px] font-bold border ${
-                              currentStepNum === s.step
-                                ? 'bg-[#0D47A1] text-white border-[#0D47A1]'
-                                : currentStepNum > s.step
-                                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                                : 'bg-white text-slate-500 border-slate-200'
-                            }`}
+                            key={batch.key}
+                            className="bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
                           >
-                            {s.label}
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[11px] font-black text-emerald-900 truncate">
+                                Same Stop: {batch.stationName}
+                              </div>
+                              <div className="text-[10px] font-semibold text-emerald-700 tabular-nums">
+                                {batch.bookings.length} rides · {batch.totalPax} {batch.totalPax > 1 ? 'people' : 'person'}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={batchUpdating}
+                              onClick={() =>
+                                handleBatchStationAction(
+                                  batch.bookings.map((b) => b.id!).filter(Boolean),
+                                  batch.nextStatus,
+                                  batch.stationName
+                                )
+                              }
+                              className="min-h-[38px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-[11px] whitespace-nowrap shrink-0 active:scale-95 transition-transform"
+                            >
+                              {batchUpdating
+                                ? 'Updating...'
+                                : batch.nextStatus === 'DRIVER_ARRIVED'
+                                ? 'All Arrived'
+                                : batch.nextStatus === 'RIDE_STARTED'
+                                ? 'Pick Up All'
+                                : 'Finish All'}
+                            </button>
                           </div>
                         ))}
                       </div>
+                    )}
 
-                      {/* Pickup & Drop-off Stops */}
-                      <div className="space-y-1.5 text-xs bg-white p-2.5 rounded-xl border border-[#0D47A1]/30 min-w-0">
-                        <div className="flex items-start gap-2 min-w-0">
-                          <span className="text-[10px] font-bold text-white bg-[#0D47A1] px-2 py-0.5 rounded shrink-0">
-                            Pickup
-                          </span>
-                          <span className="text-slate-700 font-semibold truncate min-w-0 flex-1">{ride.pickup.address}</span>
-                        </div>
-                        <div className="flex items-start gap-2 pt-1.5 border-t border-slate-100 min-w-0">
-                          <span className="text-[10px] font-bold text-white bg-[#1565C0] px-2 py-0.5 rounded shrink-0">
-                            Drop-off
-                          </span>
-                          <span className="text-slate-700 font-semibold truncate min-w-0 flex-1">{ride.destination.address}</span>
-                        </div>
-                      </div>
-
-                      {/* Per-Booking Big Step Controls */}
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
-                        {(ride.status === 'DRIVER_ASSIGNED' || ride.status === 'DRIVER_ARRIVING') && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleDriverAction('DRIVER_ARRIVED', ride.id)}
-                              disabled={isUpdatingThis}
-                              className="flex-1 min-h-[48px] py-2.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl font-bold text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-                            >
-                              <CheckCircle2 className="w-4 h-4 shrink-0" />
-                              <span>{isUpdatingThis ? 'Updating...' : "Step 1: I'm at Pickup Stop"}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDriverAction('CANCELLED', ride.id)}
-                              disabled={isUpdatingThis}
-                              className="min-h-[48px] py-2.5 px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs"
-                              title="Cancel this ride"
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        )}
-
-                        {ride.status === 'DRIVER_ARRIVED' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleDriverAction('RIDE_STARTED', ride.id)}
-                              disabled={isUpdatingThis}
-                              className="flex-1 min-h-[48px] py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-                            >
-                              <Play className="w-4 h-4 shrink-0" />
-                              <span>{isUpdatingThis ? 'Starting...' : `Step 2: Picked Up (${pax} ${pax > 1 ? 'People' : 'Person'})`}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDriverAction('CANCELLED', ride.id)}
-                              disabled={isUpdatingThis}
-                              className="min-h-[48px] py-2.5 px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs"
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        )}
-
-                        {ride.status === 'RIDE_STARTED' && (
-                          <button
-                            type="button"
-                            onClick={() => handleDriverAction('COMPLETED', ride.id)}
-                            disabled={isUpdatingThis}
-                            className="w-full min-h-[48px] py-2.5 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl font-bold text-xs shadow flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
-                          >
-                            <CheckSquare className="w-4 h-4 shrink-0" />
-                            <span>{isUpdatingThis ? 'Finishing...' : `Step 3: Finish Ride (${pax} ${pax > 1 ? 'People' : 'Person'})`}</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* 3. WAITING RIDE REQUESTS QUEUE (Visible while shuttle has remaining seats < 3) */}
-            {canPoolMore && (
-              <div className="space-y-2.5 pt-1">
-                <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
-                  <h3 className="text-xs font-black text-[#0D47A1] tabular-nums">
-                    {activeRides.length > 0
-                      ? `Add Another Rider (${nearbyRequests.length} Nearby)`
-                      : `Waiting Ride Requests (${nearbyRequests.length})`}
-                  </h3>
-                  <span className="text-[11px] font-bold bg-[#E3F2FD] text-[#0D47A1] border border-[#0D47A1]/40 px-2.5 py-0.5 rounded-full shrink-0 tabular-nums">
-                    {remainingSeats} Seat{remainingSeats > 1 ? 's' : ''} Free
-                  </span>
-                </div>
-
-                {nearbyRequests.length === 0 ? (
-                  activeRides.length === 0 ? (
-                    <div className="p-5 text-center text-slate-600 text-xs space-y-1.5 bg-[#F8FAFC] rounded-2xl border border-[#0D47A1]/20">
-                      <div className="text-[#0D47A1] font-black text-sm">
-                        Ready & Waiting for Riders
-                      </div>
-                      <p className="font-medium text-slate-500">
-                        New ride requests near you will show up here automatically.
-                      </p>
-                    </div>
-                  ) : null
-                ) : (
-                  <div className="space-y-2.5">
-                    {nearbyRequests.map((req) => {
-                      const reqPax = Math.max(1, Number(req.passengerCount || 1));
-                      const fitsInShuttle = reqPax <= remainingSeats && activeRides.length < MAX_POOLED_BOOKINGS;
+                    {/* Focused Rider Card (Clean, Single-Elevation, Zero Nested Boxes) */}
+                    {activeRide && (() => {
+                      const focusedIdx = Math.max(
+                        0,
+                        activeRides.findIndex((r) => r.id === activeRide.id)
+                      );
+                      const pax = Math.max(1, Number(activeRide.passengerCount || 1));
+                      const isUpdatingThis = statusUpdatingId === activeRide.id;
+                      const currentStepNum =
+                        activeRide.status === 'DRIVER_ARRIVED'
+                          ? 2
+                          : activeRide.status === 'RIDE_STARTED'
+                          ? 3
+                          : 1;
+                      const statusLabel =
+                        activeRide.status === 'DRIVER_ASSIGNED'
+                          ? 'Head to Pickup'
+                          : activeRide.status === 'DRIVER_ARRIVING'
+                          ? 'Almost There'
+                          : activeRide.status === 'DRIVER_ARRIVED'
+                          ? 'Waiting at Stop'
+                          : 'On Board';
 
                       return (
-                        <div
-                          key={req.id}
-                          className="bg-[#F8FAFC] border-2 border-[#0D47A1] rounded-2xl p-3.5 space-y-2.5 shadow-sm min-w-0 overflow-hidden"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="rounded-2xl p-3 bg-[#E3F2FD]/45 border border-[#0D47A1]/40 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <h4 className="font-bold text-sm text-[#0D47A1] truncate">{req.customerName || 'Rider'}</h4>
-                                <span className="inline-flex items-center gap-1 bg-[#0D47A1] text-white text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 tabular-nums">
-                                  <Users className="w-3 h-3" />
-                                  <span>{reqPax} {reqPax > 1 ? 'People' : 'Person'}</span>
-                                </span>
+                              <div className="text-[11px] font-bold text-slate-600 tabular-nums">
+                                User #{focusedIdx + 1} · {pax} {pax > 1 ? 'People' : 'Person'} ·{' '}
+                                <span className="text-[#0D47A1] font-extrabold">{statusLabel}</span>
                               </div>
-                              <div className="text-[11px] text-[#0D47A1] font-semibold mt-0.5 tabular-nums">
-                                {req.distanceKm} km · ~{req.estimatedDurationMinutes} mins
-                              </div>
+                              <h4 className="text-base font-black text-[#0D47A1] truncate mt-0.5">
+                                {activeRide.customerName || 'User'}
+                              </h4>
                             </div>
-                            <span className="inline-block bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0">
-                              Free Ride
-                            </span>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setChatTargetUser({
+                                    id: activeRide.customerId,
+                                    name: activeRide.customerName || 'User',
+                                    role: 'customer',
+                                  });
+                                  setChatBookingId(activeRide.id);
+                                  setShowChatDrawer(true);
+                                }}
+                                className="min-h-[40px] min-w-[40px] px-2.5 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                                title="Message user"
+                              >
+                                <MessageSquare className="w-4 h-4 shrink-0" />
+                                <span className="hidden sm:inline">Chat</span>
+                              </button>
+                              {activeRide.customerPhone && activeRide.customerPhone !== 'N/A' && (
+                                <a
+                                  href={`tel:${activeRide.customerPhone}`}
+                                  className="min-h-[40px] min-w-[40px] bg-white hover:bg-[#0D47A1] hover:text-white text-[#0D47A1] rounded-xl flex items-center justify-center border border-[#0D47A1]/40"
+                                  title="Call user"
+                                >
+                                  <Phone className="w-4 h-4" />
+                                </a>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="space-y-1.5 text-xs text-slate-700 bg-white p-2.5 rounded-xl border border-[#0D47A1]/30 min-w-0">
-                            <div className="flex items-start gap-2 min-w-0">
-                              <span className="text-[10px] font-bold text-white bg-[#0D47A1] px-2 py-0.5 rounded shrink-0">
+                          {/* Clean Hairline-Separated Route Info (No Nested Box) */}
+                          <div className="space-y-1 text-xs border-t border-b border-[#0D47A1]/15 py-2">
+                            <div className="flex items-baseline gap-2 min-w-0">
+                              <span className="text-[10px] font-bold uppercase text-slate-400 w-12 shrink-0">
                                 Pickup
                               </span>
-                              <span className="truncate font-medium min-w-0 flex-1">{req.pickup.address}</span>
+                              <span className="text-slate-800 font-semibold truncate flex-1">
+                                {activeRide.pickup.address}
+                              </span>
                             </div>
-                            <div className="flex items-start gap-2 min-w-0 pt-1 border-t border-slate-100">
-                              <span className="text-[10px] font-bold text-white bg-[#1565C0] px-2 py-0.5 rounded shrink-0">
+                            <div className="flex items-baseline gap-2 min-w-0">
+                              <span className="text-[10px] font-bold uppercase text-slate-400 w-12 shrink-0">
                                 Drop-off
                               </span>
-                              <span className="truncate font-medium min-w-0 flex-1">{req.destination.address}</span>
+                              <span className="text-slate-800 font-semibold truncate flex-1">
+                                {activeRide.destination.address}
+                              </span>
                             </div>
                           </div>
 
-                          <button
-                            onClick={() => handleAcceptRide(req)}
-                            disabled={acceptingId === req.id || !fitsInShuttle}
-                            title={
-                              fitsInShuttle
-                                ? 'Accept this ride request'
-                                : `Needs ${reqPax} seats, only ${remainingSeats} free`
-                            }
-                            className={`w-full min-h-[48px] py-2.5 px-3 rounded-xl font-bold text-xs shadow-md flex items-center justify-center gap-2 transition-transform border ${
-                              fitsInShuttle
-                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-700 active:scale-95'
-                                : 'bg-slate-200 text-slate-500 border-slate-300 cursor-not-allowed'
-                            }`}
-                          >
-                            <Zap className="w-4 h-4 shrink-0" />
-                            <span>
-                              {acceptingId === req.id
-                                ? 'Accepting Ride...'
-                                : !fitsInShuttle
-                                ? `Needs ${reqPax} Seats (${remainingSeats} Free)`
-                                : activeRides.length > 0
-                                ? `+ Add Rider (${reqPax} ${reqPax > 1 ? 'People' : 'Person'})`
-                                : `Accept This Ride (${reqPax} ${reqPax > 1 ? 'People' : 'Person'})`}
+                          {/* Minimal Step Indicator + Primary Action */}
+                          <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 px-0.5">
+                            <span className={currentStepNum >= 1 ? 'text-[#0D47A1] font-extrabold' : ''}>
+                              {currentStepNum > 1 ? '✓ ' : '1. '}Arrived
                             </span>
-                          </button>
+                            <span aria-hidden="true">·</span>
+                            <span className={currentStepNum >= 2 ? 'text-[#0D47A1] font-extrabold' : ''}>
+                              {currentStepNum > 2 ? '✓ ' : '2. '}Pick Up
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className={currentStepNum === 3 ? 'text-[#0D47A1] font-extrabold' : ''}>
+                              3. Finish
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {(activeRide.status === 'DRIVER_ASSIGNED' || activeRide.status === 'DRIVER_ARRIVING') && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDriverAction('DRIVER_ARRIVED', activeRide.id)}
+                                  disabled={isUpdatingThis}
+                                  className="flex-1 min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                                >
+                                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                  <span>{isUpdatingThis ? 'Updating...' : 'Mark Arrived at Pickup'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDriverAction('CANCELLED', activeRide.id)}
+                                  disabled={isUpdatingThis}
+                                  className="min-h-[44px] py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs shrink-0"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            )}
+
+                            {activeRide.status === 'DRIVER_ARRIVED' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDriverAction('RIDE_STARTED', activeRide.id)}
+                                  disabled={isUpdatingThis}
+                                  className="flex-1 min-h-[44px] py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                                >
+                                  <Play className="w-4 h-4 shrink-0" />
+                                  <span>{isUpdatingThis ? 'Starting...' : `Picked Up (${pax} ${pax > 1 ? 'People' : 'Person'})`}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDriverAction('CANCELLED', activeRide.id)}
+                                  disabled={isUpdatingThis}
+                                  className="min-h-[44px] py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl font-bold text-xs shrink-0"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            )}
+
+                            {activeRide.status === 'RIDE_STARTED' && (
+                              <button
+                                type="button"
+                                onClick={() => handleDriverAction('COMPLETED', activeRide.id)}
+                                disabled={isUpdatingThis}
+                                className="w-full min-h-[44px] py-2 px-3 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-xl font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                              >
+                                <CheckSquare className="w-4 h-4 shrink-0" />
+                                <span>{isUpdatingThis ? 'Finishing...' : `Finish Ride (${pax} ${pax > 1 ? 'People' : 'Person'})`}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
-                    })}
+                    })()}
+
+                    {/* Compact Queue Rows for Other Pooled Users (Zero Congestion for 2-6 Bookings) */}
+                    {activeRides.length > 1 && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-[11px] font-bold text-slate-500">
+                            Other Pooled Users ({activeRides.length - 1}) · Tap to show on map
+                          </span>
+                        </div>
+                        <div className="divide-y divide-slate-200/80 border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/70">
+                          {activeRides.map((ride, idx) => {
+                            if (ride.id === activeRide?.id) return null;
+                            const pax = Math.max(1, Number(ride.passengerCount || 1));
+                            const isUpdatingThis = statusUpdatingId === ride.id;
+                            const stopPreview =
+                              ride.status === 'RIDE_STARTED'
+                                ? ride.destination.address.split('(')[0].trim()
+                                : ride.pickup.address.split('(')[0].trim();
+                            const statusShort =
+                              ride.status === 'DRIVER_ARRIVED'
+                                ? 'At Stop'
+                                : ride.status === 'RIDE_STARTED'
+                                ? 'On Board'
+                                : 'En Route';
+
+                            return (
+                              <div
+                                key={ride.id}
+                                onClick={() => setSelectedMapBookingId(ride.id || null)}
+                                className="px-3 py-2 flex items-center justify-between gap-2 hover:bg-[#E3F2FD]/50 cursor-pointer transition-colors"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-bold text-[#0D47A1] truncate tabular-nums">
+                                    #{idx + 1} · {ride.customerName || 'User'} ({pax})
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 font-medium truncate">
+                                    {statusShort} · {stopPreview}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                  {(ride.status === 'DRIVER_ASSIGNED' || ride.status === 'DRIVER_ARRIVING') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDriverAction('DRIVER_ARRIVED', ride.id)}
+                                      disabled={isUpdatingThis}
+                                      className="min-h-[36px] px-2.5 py-1 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-lg text-[11px] font-bold whitespace-nowrap"
+                                    >
+                                      {isUpdatingThis ? '...' : 'Arrived'}
+                                    </button>
+                                  )}
+                                  {ride.status === 'DRIVER_ARRIVED' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDriverAction('RIDE_STARTED', ride.id)}
+                                      disabled={isUpdatingThis}
+                                      className="min-h-[36px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-bold whitespace-nowrap"
+                                    >
+                                      {isUpdatingThis ? '...' : 'Pick Up'}
+                                    </button>
+                                  )}
+                                  {ride.status === 'RIDE_STARTED' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDriverAction('COMPLETED', ride.id)}
+                                      disabled={isUpdatingThis}
+                                      className="min-h-[36px] px-2.5 py-1 bg-[#0D47A1] hover:bg-[#1565C0] text-white rounded-lg text-[11px] font-bold whitespace-nowrap"
+                                    >
+                                      {isUpdatingThis ? '...' : 'Finish'}
+                                    </button>
+                                  )}
+                                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* WAITING RIDE REQUESTS VIEW (Shown automatically when idle, or via "Add" tab when pooling) */}
+                {canPoolMore && (activeRides.length === 0 || sheetTab === 'requests') && (
+                  <div className="space-y-2.5">
+                    {nearbyRequests.length === 0 ? (
+                      <div className="p-4 text-center text-slate-600 text-xs space-y-1 bg-[#F8FAFC] rounded-2xl border border-slate-200">
+                        <div className="text-[#0D47A1] font-black text-sm">
+                          Ready &amp; Waiting for Users
+                        </div>
+                        <p className="font-medium text-slate-500">
+                          New ride requests near you will show up here automatically.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {nearbyRequests.map((req) => {
+                          const reqPax = Math.max(1, Number(req.passengerCount || 1));
+                          const fitsInShuttle = reqPax <= remainingSeats && activeRides.length < MAX_POOLED_BOOKINGS;
+
+                          return (
+                            <div
+                              key={req.id}
+                              className="bg-[#F8FAFC] border border-[#0D47A1]/30 rounded-2xl p-3 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <h4 className="font-black text-sm text-[#0D47A1] truncate">
+                                    {req.customerName || 'User'}
+                                  </h4>
+                                  <div className="text-[11px] text-slate-600 font-semibold tabular-nums">
+                                    {reqPax} {reqPax > 1 ? 'People' : 'Person'} · {req.distanceKm} km · ~{req.estimatedDurationMinutes} mins
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="space-y-1 text-xs border-t border-slate-200/80 pt-1.5">
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="text-[10px] font-bold uppercase text-slate-400 w-12 shrink-0">
+                                    Pickup
+                                  </span>
+                                  <span className="truncate font-medium text-slate-700 flex-1">
+                                    {req.pickup.address}
+                                  </span>
+                                </div>
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="text-[10px] font-bold uppercase text-slate-400 w-12 shrink-0">
+                                    Drop-off
+                                  </span>
+                                  <span className="truncate font-medium text-slate-700 flex-1">
+                                    {req.destination.address}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <button
+                                onClick={() => handleAcceptRide(req)}
+                                disabled={acceptingId === req.id || !fitsInShuttle}
+                                title={
+                                  fitsInShuttle
+                                    ? 'Accept this ride request'
+                                    : `Needs ${reqPax} seats, only ${remainingSeats} free`
+                                }
+                                className={`w-full min-h-[44px] py-2 px-3 rounded-xl font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-transform ${
+                                  fitsInShuttle
+                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95'
+                                    : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <Zap className="w-4 h-4 shrink-0" />
+                                <span>
+                                  {acceptingId === req.id
+                                    ? 'Accepting Ride...'
+                                    : !fitsInShuttle
+                                    ? `Needs ${reqPax} Seats (${remainingSeats} Free)`
+                                    : activeRides.length > 0
+                                    ? `Add User (${reqPax} ${reqPax > 1 ? 'People' : 'Person'})`
+                                    : `Accept Ride (${reqPax} ${reqPax > 1 ? 'People' : 'Person'})`}
+                                </span>
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

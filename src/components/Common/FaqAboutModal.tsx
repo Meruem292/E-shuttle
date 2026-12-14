@@ -272,7 +272,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                   }`}
                 >
                   <MapPin className="w-3.5 h-3.5" />
-                  <span>Rider Guide</span>
+                  <span>User Guide</span>
                 </button>
                 <button
                   type="button"
@@ -294,7 +294,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-amber-400 text-slate-900 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
                       Step 1
                     </span>
-                    <h4 className="text-sm font-black text-[#0D47A1]">Pick Your Area, Stops & Riders</h4>
+                    <h4 className="text-sm font-black text-[#0D47A1]">Pick Your Area, Stops & Users</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
                       On the Home tab, choose your area (or tap &quot;Find My Area&quot;), then follow Step 1 (Pickup Stop), Step 2 (Where are you going?), and Step 3 (1 to 6 People).
                     </p>
@@ -343,9 +343,9 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     <span className="bg-blue-100 text-blue-800 text-[10px] font-black uppercase px-2 py-0.5 rounded-full border border-blue-300">
                       Step 2
                     </span>
-                    <h4 className="text-sm font-black text-[#0D47A1]">Accept & Pick Up Riders</h4>
+                    <h4 className="text-sm font-black text-[#0D47A1]">Accept & Pick Up Users</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Tap &quot;Accept This Ride&quot; on incoming requests, drive to the pickup stop, tap &quot;Step 1: I&apos;m at Pickup Stop&quot;, and tap &quot;Step 2: Picked Up&quot; when riders board.
+                      Tap &quot;Accept This Ride&quot; on incoming requests, drive to the pickup stop, tap &quot;Step 1: I&apos;m at Pickup Stop&quot;, and tap &quot;Step 2: Picked Up&quot; when users board.
                     </p>
                   </div>
 
@@ -355,7 +355,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     </span>
                     <h4 className="text-sm font-black text-emerald-800">Tap &quot;Step 3: Finish Ride&quot;</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Drop off riders at their stop and tap &quot;Step 3: Finish Ride&quot; so your shuttle seats open up for the next request.
+                      Drop off users at their stop and tap &quot;Step 3: Finish Ride&quot; so your shuttle seats open up for the next request.
                     </p>
                   </div>
                 </div>
@@ -472,7 +472,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                   <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-start gap-2.5">
                     <Leaf className="w-5 h-5 text-teal-600 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-bold text-[#0D47A1] block">4. Eco-Friendly Fleet</span>
+                      <span className="font-bold text-[#0D47A1] block">4. Eco-Friendly E-Shuttle</span>
                       <span className="text-[11px] text-slate-500">
                         100% electric shuttles with zero emissions for a clean, green Tagaytay.
                       </span>
@@ -483,14 +483,14 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: Routes & Fleet Operations */}
+          {/* TAB 2: Routes & E-Shuttle Operations */}
           {activeTab === 'routes' && (
             <div className="space-y-4">
-              {/* Fleet Overview Banner */}
+              {/* E-Shuttle Overview Banner */}
               <div className="bg-[#0D47A1] text-white p-4 rounded-2xl shadow-md space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-xs font-black uppercase tracking-wider text-amber-300">
-                    Fleet Allocation Overview
+                    E-Shuttle Allocation Overview
                   </span>
                   <span className="bg-white/20 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0">
                     Total: 37 Electric Units
@@ -632,7 +632,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
 
                 <div className="bg-[#E3F2FD] border border-[#0D47A1]/30 p-3 rounded-xl text-xs text-[#0D47A1] space-y-1.5 font-medium">
                   <p className="font-bold text-[#0D47A1]">Key Highlights of the Program:</p>
-                  <p>• Fleet of thirty-seven (37) zero-emission electric shuttles.</p>
+                  <p>• E-Shuttle lineup of thirty-seven (37) zero-emission electric shuttles.</p>
                   <p>• 10 dedicated student units servicing Tagaytay National High School.</p>
                   <p>• 27 units serving City Hall transactors, employees, and daily commuters.</p>
                   <p>• Reduces overcrowded public transport, long waits, and road hazards.</p>
@@ -657,7 +657,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                   </h3>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                  While the launch of the free eShuttle service by Mayor Abraham 'Brent' Tolentino was a major step forward, we recognized that a fleet of 37 units requires a robust digital platform to be truly effective. Without real-time tracking, commuters face uncertainty regarding shuttle locations and availability.
+                  While the launch of the free eShuttle service by Mayor Abraham 'Brent' Tolentino was a major step forward, we recognized that 37 E-Shuttle units require a robust digital platform to be truly effective. Without real-time tracking, commuters face uncertainty regarding shuttle locations and availability.
                 </p>
                 <p className="text-xs text-slate-600 leading-relaxed font-medium">
                   We developed this system to modernize the commuting experience—eliminating traditional waiting and transforming a simple shuttle into a streamlined, reliable, and 'hassle-free' digital transportation network.
@@ -701,14 +701,15 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
               {/* Academic & Institution Partner Logos */}
               <div className="bg-[#E3F2FD] border border-[#0D47A1]/30 rounded-2xl p-3 text-center space-y-2">
                 <span className="text-[10px] font-extrabold text-[#0D47A1] uppercase tracking-wider">
-                  Academic & Technology Partners
+                  Academic &amp; Institutional Partners
                 </span>
                 <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 pt-1">
                   <img src={scsLogo} alt="SCS Logo" className="h-10 object-contain drop-shadow" />
                   <img src={cctLogo} alt="CCT Logo" className="h-10 object-contain drop-shadow" />
+                  <img src="/tagaytay_logo.jpg" alt="Tagaytay City Logo" className="h-10 rounded-lg object-contain bg-white p-0.5 drop-shadow" />
                 </div>
                 <p className="text-[9px] text-slate-500 font-medium">
-                  City College of Tagaytay • School of Computer Studies
+                  City of Tagaytay • City College of Tagaytay • School of Computer Studies
                 </p>
               </div>
             </div>

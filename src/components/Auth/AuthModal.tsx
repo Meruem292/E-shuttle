@@ -1467,7 +1467,7 @@ export const AuthModal: React.FC = () => {
         </div>
 
         {/* Partner / Institutional Accreditation Footer */}
-        <div className="pt-2 border-t border-[#0D47A1]/30 flex items-center justify-center gap-4 opacity-85 hover:opacity-100 transition-opacity">
+        <div className="pt-2 border-t border-[#0D47A1]/30 flex flex-wrap items-center justify-center gap-3 sm:gap-4 opacity-85 hover:opacity-100 transition-opacity">
           <div className="flex items-center gap-1.5 text-[10px] text-slate-600 font-semibold">
             <img
               src={cctLogo}
@@ -1490,6 +1490,15 @@ export const AuthModal: React.FC = () => {
               className="w-6 h-6 rounded-full object-cover border border-[#0D47A1]"
             />
             <span>SCS</span>
+          </div>
+          <div className="w-1 h-1 bg-[#0D47A1] rounded-full" />
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-600 font-semibold">
+            <img
+              src="/tagaytay_logo.jpg"
+              alt="Tagaytay City Logo"
+              className="w-6 h-6 rounded-full object-contain bg-white border border-[#0D47A1]"
+            />
+            <span>Tagaytay</span>
           </div>
         </div>
       </div>

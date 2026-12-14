@@ -373,7 +373,7 @@ export const DriverProfile: React.FC = () => {
               <Bus className="w-4 h-4 text-[#0D47A1]" />
               <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
             </div>
-            <span className="font-extrabold text-[#0D47A1] leading-snug">37 Fleet Route Specs</span>
+            <span className="font-extrabold text-[#0D47A1] leading-snug">37 E-Shuttle Route Specs</span>
             <span className="text-[10px] text-slate-500 font-medium">TNHS Exits & City Hall Loop</span>
           </button>
 
@@ -437,7 +437,7 @@ export const DriverProfile: React.FC = () => {
       </button>
 
       {/* Institutional Accreditation */}
-      <div className="pt-1 flex items-center justify-center gap-4 opacity-75">
+      <div className="pt-1 flex flex-wrap items-center justify-center gap-3 sm:gap-4 opacity-75">
         <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-semibold">
           <img
             src={cctLogo}
@@ -460,6 +460,15 @@ export const DriverProfile: React.FC = () => {
             className="w-5 h-5 rounded-full object-cover border border-[#0D47A1]"
           />
           <span>SCS</span>
+        </div>
+        <div className="w-1 h-1 bg-[#0D47A1] rounded-full" />
+        <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-semibold">
+          <img
+            src="/tagaytay_logo.jpg"
+            alt="Tagaytay City"
+            className="w-5 h-5 rounded-full object-contain bg-white border border-[#0D47A1]"
+          />
+          <span>Tagaytay</span>
         </div>
       </div>
 

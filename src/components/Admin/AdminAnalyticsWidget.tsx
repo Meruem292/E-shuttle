@@ -367,7 +367,7 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
             </Tooltip>
           </div>
           <p className="text-xs text-slate-500 font-medium">
-            Real production ride volume, peak booking hours & fleet utilization
+            Real production ride volume, peak booking hours & E-Shuttle utilization
           </p>
         </div>
 
@@ -478,7 +478,7 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
 
         <div className="bg-[#F8FAFC] border border-[#0D47A1]/20 rounded-2xl p-3 space-y-1">
           <div className="flex items-center justify-between text-[#0D47A1]">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1]">Fleet Usage</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#0D47A1]">E-Shuttle Usage</span>
             <Zap className="w-3.5 h-3.5 text-[#0D47A1]" />
           </div>
           <div className="text-xl font-black text-[#0D47A1]">
@@ -736,7 +736,7 @@ export const AdminAnalyticsWidget: React.FC<AdminAnalyticsWidgetProps> = ({
                 </div>
 
                 <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
-                  <span className="font-bold text-slate-500">Registered Fleet:</span>
+                  <span className="font-bold text-slate-500">Registered E-Shuttle:</span>
                   <span className="font-black text-[#0D47A1]">
                     {utilizationMetrics.totalDrivers} Drivers
                   </span>

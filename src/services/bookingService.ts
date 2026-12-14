@@ -59,7 +59,8 @@ export async function createBooking(
         const suspendedUntil = userData.suspendedUntil;
         if (!suspendedUntil || Date.now() < suspendedUntil) {
           const untilStr = suspendedUntil ? new Date(suspendedUntil).toLocaleString() : 'further notice (Permanent)';
-          throw new Error(`Your account is suspended until ${untilStr}. You cannot book a ride while under suspension.`);
+          const reasonSuffix = userData.suspensionReason ? ` Reason: ${userData.suspensionReason}` : '';
+          throw new Error(`Your account is suspended until ${untilStr}.${reasonSuffix} You cannot book a ride while under suspension.`);
         }
       }
     }
@@ -237,6 +238,7 @@ export async function createBooking(
             type: 'new_request',
             meta: {
               bookingId: docRef.id,
+              dedupeKey: `booking_req_${docRef.id}`,
               passengerCount: safePassengerCount,
               pickupAddress: pickup.address,
               destinationAddress: destination.address,
@@ -307,7 +309,8 @@ export async function acceptBookingAtomic(
       const suspendedUntil = driverData.suspendedUntil;
       if (!suspendedUntil || Date.now() < suspendedUntil) {
         const untilStr = suspendedUntil ? new Date(suspendedUntil).toLocaleString() : 'further notice (Permanent)';
-        throw new Error(`Your driver account is suspended until ${untilStr}. You cannot receive or accept bookings while suspended.`);
+        const reasonSuffix = driverData.suspensionReason ? ` Reason: ${driverData.suspensionReason}` : '';
+        throw new Error(`Your driver account is suspended until ${untilStr}.${reasonSuffix} You cannot receive or accept bookings while suspended.`);
       }
     }
     if (driverData.accountStatus !== 'APPROVED') {
@@ -603,7 +606,7 @@ export async function updateBookingCustomerLocation(
   const updatedLocation: LocationPoint = {
     latitude: location.latitude,
     longitude: location.longitude,
-    address: location.address || 'Live Rider Phone GPS',
+    address: location.address || 'Live User Phone GPS',
     updatedAt: new Date().toISOString(),
     heading: typeof location.heading === 'number' && !Number.isNaN(location.heading) ? location.heading : null,
     speedKmh: typeof location.speedKmh === 'number' && !Number.isNaN(location.speedKmh) ? location.speedKmh : null,

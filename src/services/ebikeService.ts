@@ -88,7 +88,7 @@ export async function registerEBike(data: {
     entityName: newBike.name,
     summary: `Registered e-shuttle hardware device "${newBike.name}" (ID: ${deviceId}, S/N: ${newBike.serialNumber})`,
     details: {
-      summary: `E-shuttle added to fleet inventory in zone "${newBike.zoneName || 'Default'}"`,
+      summary: `E-Shuttle added to active inventory in zone "${newBike.zoneName || 'Default'}"`,
       after: {
         deviceId,
         name: newBike.name,
@@ -222,7 +222,7 @@ export async function deleteEBike(
         activeEbikeId: null,
         availability: 'OFFLINE',
         vehicleInfo: 'Unassigned E-Shuttle',
-        disconnectNotice: `E-Shuttle "${ebikeName}" was decommissioned and removed from the fleet.`,
+        disconnectNotice: `E-Shuttle "${ebikeName}" was decommissioned and removed from E-Shuttle service.`,
         updatedAt: serverTimestamp(),
       });
     } catch (driverErr) {
@@ -239,9 +239,9 @@ export async function deleteEBike(
     entityType: 'SHUTTLE',
     entityId: deviceId,
     entityName: ebikeName,
-    summary: `Decommissioned and deleted e-shuttle device "${ebikeName}" (ID: ${deviceId}) from fleet`,
+    summary: `Decommissioned and deleted e-shuttle device "${ebikeName}" (ID: ${deviceId})`,
     details: {
-      summary: `Device removed from active fleet inventory by administrator`,
+      summary: `Device removed from active E-Shuttle inventory by administrator`,
       before: existingData ? {
         deviceId,
         name: existingData.name,
