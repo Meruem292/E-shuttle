@@ -76,6 +76,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
       role: 'Lead Developer / UI Designer',
       desc: 'Responsible for system design, UI layout, and core development of the E-Shuttle app.',
       avatar: 'IS',
+      photo: '/maria.jpg',
       color: 'bg-blue-600',
     },
     {
@@ -83,6 +84,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
       role: 'Backend Developer',
       desc: 'Handles database architecture, API integration, and real-time state synchronization.',
       avatar: 'DP',
+      photo: '/daniela.jpg',
       color: 'bg-indigo-600',
     },
     {
@@ -90,6 +92,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
       role: 'Research, Documentation & Support Encoder',
       desc: 'Leads research, documentation, and system data encoding for shuttle operations.',
       avatar: 'SE',
+      photo: '/sean.jpg',
       color: 'bg-cyan-600',
     },
     {
@@ -97,6 +100,7 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
       role: 'Documentation, Research & UI Support',
       desc: 'Provides research, documentation, and technical support for UI design and data encoding.',
       avatar: 'WS',
+      photo: '/wilma.jpg',
       color: 'bg-teal-600',
     },
   ];
@@ -679,9 +683,17 @@ export const FaqAboutModal: React.FC<FaqAboutModalProps> = ({
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-10 h-10 ${dev.color} text-white font-black text-sm rounded-xl flex items-center justify-center shadow-md shrink-0`}
+                          className={`relative w-12 h-12 ${dev.color} text-white font-black text-sm rounded-xl flex items-center justify-center shadow-md shrink-0 overflow-hidden border border-slate-200`}
                         >
-                          {dev.avatar}
+                          <span aria-hidden="true">{dev.avatar}</span>
+                          <img
+                            src={dev.photo}
+                            alt={dev.name}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
+                            className="absolute inset-0 w-full h-full object-cover object-top"
+                          />
                         </div>
                         <div className="min-w-0 flex-1">
                           <h5 className="text-xs font-bold text-[#0D47A1] truncate">{dev.name}</h5>
